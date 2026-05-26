@@ -18,6 +18,7 @@ import {
   Settings,
   Sparkles,
   Users,
+  PlaneTakeoff,
   Store,
   ChevronRight,
 } from "lucide-react";
@@ -27,6 +28,7 @@ import { useUiStore } from "@/store/ui-store";
 const generalLinks = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, managerOnly: false },
   { href: "/approvals", label: "Onaylar", icon: ClipboardCheck, managerOnly: false },
+  { href: "/my-availability", label: "İzin/Uygunluk", icon: PlaneTakeoff, managerOnly: false },
   { href: "/shifts", label: "Vardiyalar", icon: ListChecks, managerOnly: true },
   { href: "/staff", label: "Personel", icon: Users, managerOnly: true },
   { href: "/auto-schedule", label: "Otomatik Liste", icon: Sparkles, managerOnly: true },
@@ -164,19 +166,17 @@ export function Sidebar({ onLogout, isLoggingOut = false, user = null }: Sidebar
                   style={{
                     ...styles.navItem,
                     backgroundColor: active
-                      ? "#eef2ff"
+                      ? "#ffffff"
                       : hovered
-                        ? "#f7f9ff"
+                        ? "rgba(255,255,255,0.12)"
                         : "transparent",
-                    color: active ? "#3157E8" : hovered ? "#243754" : "#52627a",
+                    color: active ? "#3B5BDB" : "rgba(255,255,255,0.88)",
                     justifyContent: collapsed ? "center" : "flex-start",
-                    border: active ? "1px solid #dce6ff" : hovered ? "1px solid #e6ecf5" : "1px solid transparent",
-                    boxShadow: active
-                      ? "inset 3px 0 0 #365EFF, 0 12px 26px rgba(49,87,232,0.10)"
-                      : hovered
-                        ? "0 10px 22px rgba(15,23,42,0.05)"
-                        : "none",
+                    border: hovered && !active ? "1px solid rgba(255,255,255,0.16)" : "1px solid transparent",
+                    boxShadow: hovered && !active ? "0 10px 20px rgba(30,64,175,0.14)" : "none",
                     transform: hovered && !active ? "translateX(2px)" : "translateX(0)",
+                    backdropFilter: hovered && !active ? "blur(12px)" : "none",
+                    ...(active && !collapsed ? styles.activeNavIndicator : {}),
                   }}
                   title={collapsed ? link.label : undefined}
                 >
@@ -204,19 +204,17 @@ export function Sidebar({ onLogout, isLoggingOut = false, user = null }: Sidebar
                   style={{
                     ...styles.navItem,
                     backgroundColor: active
-                      ? "#eef2ff"
+                      ? "#ffffff"
                       : hovered
-                        ? "#f7f9ff"
+                        ? "rgba(255,255,255,0.12)"
                         : "transparent",
-                    color: active ? "#3157E8" : hovered ? "#243754" : "#52627a",
+                    color: active ? "#3B5BDB" : "rgba(255,255,255,0.88)",
                     justifyContent: collapsed ? "center" : "flex-start",
-                    border: active ? "1px solid #dce6ff" : hovered ? "1px solid #e6ecf5" : "1px solid transparent",
-                    boxShadow: active
-                      ? "inset 3px 0 0 #365EFF, 0 12px 26px rgba(49,87,232,0.10)"
-                      : hovered
-                        ? "0 10px 22px rgba(15,23,42,0.05)"
-                        : "none",
+                    border: hovered && !active ? "1px solid rgba(255,255,255,0.16)" : "1px solid transparent",
+                    boxShadow: hovered && !active ? "0 10px 20px rgba(30,64,175,0.14)" : "none",
                     transform: hovered && !active ? "translateX(2px)" : "translateX(0)",
+                    backdropFilter: hovered && !active ? "blur(12px)" : "none",
+                    ...(active && !collapsed ? styles.activeNavIndicator : {}),
                   }}
                   title={collapsed ? link.label : undefined}
                 >
@@ -255,7 +253,7 @@ export function Sidebar({ onLogout, isLoggingOut = false, user = null }: Sidebar
                 <ChevronRight
                   size={15}
                   style={{
-                    color: "#72809A",
+                    color: "rgba(255,255,255,0.75)",
                     transform: profileMenuOpen ? "translateX(2px)" : "translateX(0)",
                     transition: "transform 160ms ease",
                     flexShrink: 0,
@@ -312,37 +310,33 @@ const styles: Record<string, React.CSSProperties> = {
   sidebar: {
     display: "flex",
     flexDirection: "column",
-    background: "linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(247,249,253,0.96) 100%)",
-    color: "#0F172A",
+    background: "linear-gradient(180deg, #5F7BFF 0%, #4A6CF7 40%, #3B5BDB 100%)",
+    color: "#ffffff",
     position: "sticky",
     top: 0,
     transition: "width 0.3s ease",
-    borderTopRightRadius: 22,
-    borderBottomRightRadius: 22,
-    borderRight: "1px solid #DFE7F4",
+    borderTopRightRadius: 24,
+    borderBottomRightRadius: 24,
     margin: "12px 0 12px 12px",
     height: "calc(100vh - 24px)",
     overflow: "hidden",
-    boxShadow: "0 18px 48px rgba(15,23,42,0.07)",
-    backdropFilter: "blur(18px)",
+    boxShadow: "4px 0 24px rgba(59,91,219,0.15)",
   },
   header: {
-    padding: "22px 18px 18px",
+    padding: "24px 20px",
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
   },
   logoBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 8,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
     overflow: "hidden",
-    background: "#eef2ff",
-    border: "1px solid #dce6ff",
   },
   logoButton: {
     padding: 0,
@@ -363,11 +357,10 @@ const styles: Record<string, React.CSSProperties> = {
     objectFit: "cover",
   },
   logoText: {
-    fontSize: 19,
-    fontWeight: 700,
+    fontSize: 20,
+    fontWeight: 800,
     letterSpacing: "-0.02em",
     lineHeight: 1.1,
-    color: "#3157E8",
   },
   logoSubtext: {
     fontSize: 10,
@@ -377,10 +370,10 @@ const styles: Record<string, React.CSSProperties> = {
   menuButton: {
     width: 32,
     height: 32,
-    borderRadius: 10,
-    backgroundColor: "#f5f7fb",
-    border: "1px solid #e1e8f4",
-    color: "#52627a",
+    borderRadius: 8,
+    backgroundColor: "rgba(255,255,255,0.1)",
+    border: "none",
+    color: "#ffffff",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -389,7 +382,7 @@ const styles: Record<string, React.CSSProperties> = {
   scrollArea: {
     flex: 1,
     overflowY: "auto",
-    padding: "0 14px 18px",
+    padding: "0 16px 20px",
     display: "flex",
     flexDirection: "column",
     gap: 24,
@@ -404,9 +397,9 @@ const styles: Record<string, React.CSSProperties> = {
   groupLabel: {
     margin: "0 0 0 12px",
     fontSize: 11,
-    fontWeight: 700,
+    fontWeight: 800,
     letterSpacing: "0.06em",
-    color: "#8a98ad",
+    color: "rgba(255,255,255,0.6)",
   },
   nav: {
     display: "flex",
@@ -417,13 +410,16 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     gap: 12,
-    padding: "11px 13px",
+    padding: "12px 14px",
     borderRadius: 12,
     textDecoration: "none",
     fontSize: 14,
     fontWeight: 600,
-    transition: "background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease, transform 160ms ease",
+    transition: "all 0.2s",
     position: "relative",
+  },
+  activeNavIndicator: {
+    boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
   },
   navLabel: {
     whiteSpace: "nowrap",
@@ -431,22 +427,20 @@ const styles: Record<string, React.CSSProperties> = {
     textOverflow: "ellipsis",
   },
   footer: {
-    padding: "16px",
-    borderTop: "1px solid #e6ecf5",
+    padding: "20px",
+    borderTop: "1px solid rgba(255,255,255,0.1)",
     display: "flex",
     flexDirection: "column",
-    gap: 12,
+    gap: 16,
   },
   profileBox: {
     display: "flex",
     alignItems: "center",
     gap: 12,
-    background: "#ffffff",
+    background: "rgba(255,255,255,0.1)",
     padding: "10px",
     borderRadius: 16,
-    border: "1px solid #e1e8f4",
-    boxShadow: "0 12px 28px rgba(15,23,42,0.05)",
-    transition: "background 160ms ease, box-shadow 160ms ease, border-color 160ms ease",
+    transition: "background 160ms ease, box-shadow 160ms ease",
   },
   profileMenu: {
     position: "fixed",
@@ -485,8 +479,8 @@ const styles: Record<string, React.CSSProperties> = {
     width: 36,
     height: 36,
     borderRadius: "50%",
-    backgroundColor: "#eef2ff",
-    color: "#3157E8",
+    backgroundColor: "#ffffff",
+    color: "#3B5BDB",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -497,27 +491,27 @@ const styles: Record<string, React.CSSProperties> = {
   profileName: {
     fontSize: 14,
     fontWeight: 700,
-    color: "#101A3C",
+    color: "#ffffff",
     margin: 0,
     lineHeight: 1.2,
   },
   profileRole: {
     fontSize: 12,
-    color: "#72809A",
+    color: "rgba(255,255,255,0.7)",
     margin: 0,
   },
   logoutButton: {
     display: "flex",
     alignItems: "center",
     gap: 8,
-    padding: "11px 12px",
-    backgroundColor: "#fff1f3",
-    border: "1px solid #ffd5dc",
+    padding: "12px",
+    backgroundColor: "rgba(255,255,255,0.1)",
+    border: "1px solid rgba(255,255,255,0.2)",
     borderRadius: 12,
-    color: "#dc2626",
+    color: "#ffffff",
     fontSize: 13,
     fontWeight: 700,
     cursor: "pointer",
-    transition: "background-color 160ms ease, border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease",
+    transition: "background 0.2s",
   },
 };
