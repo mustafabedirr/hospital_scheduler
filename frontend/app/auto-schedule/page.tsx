@@ -286,7 +286,7 @@ export default function AutoSchedulePage() {
     setEditingShiftTypeId(null);
   };
 
-  const saveShiftType = () => {
+  const saveShiftType = async () => {
     const name = newShiftName.trim() || newShiftCategory;
     const shiftTypePayload = {
       name,
@@ -296,23 +296,26 @@ export default function AutoSchedulePage() {
       color: newShiftColor,
     };
 
-    setShiftTypes((previous) => {
+    try {
       if (editingShiftTypeId) {
-        return previous.map((shiftType) =>
-          shiftType.id === editingShiftTypeId ? { ...shiftType, ...shiftTypePayload } : shiftType
+        const updatedShiftType = await apiClient.patch<ShiftTypeRow>(
+          `/shift-types/${editingShiftTypeId}/`,
+          shiftTypePayload
         );
+        setShiftTypes((previous) =>
+          previous.map((shiftType) => (shiftType.id === editingShiftTypeId ? updatedShiftType : shiftType))
+        );
+        setSuccess("Vardiya tipi güncellendi.");
+      } else {
+        const createdShiftType = await apiClient.post<ShiftTypeRow>("/shift-types/", shiftTypePayload);
+        setShiftTypes((previous) => [...previous, createdShiftType]);
+        setSuccess("Vardiya tipi bilgileri kaydedildi.");
       }
-
-      return [
-        ...previous,
-        {
-          id: Date.now(),
-          ...shiftTypePayload,
-        },
-      ];
-    });
-    setSuccess(editingShiftTypeId ? "Vardiya tipi güncellendi." : "Vardiya tipi bilgileri kaydedildi.");
-    closeShiftTypeModal();
+      setError(null);
+      closeShiftTypeModal();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Vardiya tipi kaydedilemedi.");
+    }
   };
 
   const editShiftType = (shiftType: ShiftTypeRow) => {
@@ -320,29 +323,40 @@ export default function AutoSchedulePage() {
     setOpenShiftMenuId(null);
     setNewShiftName(shiftType.name);
     setNewShiftColor(shiftType.color);
-    setNewShiftStartTime(shiftType.startTime);
-    setNewShiftEndTime(shiftType.endTime);
+    setNewShiftStartTime(shiftType.startTime.slice(0, 5));
+    setNewShiftEndTime(shiftType.endTime.slice(0, 5));
     setNewShiftCategory(getShiftKind(shiftType));
     setIsShiftModalOpen(true);
   };
 
-  const duplicateShiftType = (shiftType: ShiftTypeRow) => {
-    setShiftTypes((previous) => [
-      ...previous,
-      {
-        ...shiftType,
-        id: Date.now(),
+  const duplicateShiftType = async (shiftType: ShiftTypeRow) => {
+    try {
+      const duplicatedShiftType = await apiClient.post<ShiftTypeRow>("/shift-types/", {
         name: `${shiftType.name} Kopya`,
-      },
-    ]);
-    setOpenShiftMenuId(null);
-    setSuccess("Vardiya tipi kopyalandı.");
+        startTime: shiftType.startTime.slice(0, 5),
+        endTime: shiftType.endTime.slice(0, 5),
+        isNight: shiftType.isNight,
+        color: shiftType.color,
+      });
+      setShiftTypes((previous) => [...previous, duplicatedShiftType]);
+      setOpenShiftMenuId(null);
+      setError(null);
+      setSuccess("Vardiya tipi kopyalandı.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Vardiya tipi kopyalanamadı.");
+    }
   };
 
-  const removeShiftType = (shiftTypeId: number) => {
-    setShiftTypes((previous) => previous.filter((shiftType) => shiftType.id !== shiftTypeId));
-    setOpenShiftMenuId(null);
-    setSuccess("Vardiya tipi kaldırıldı.");
+  const removeShiftType = async (shiftTypeId: number) => {
+    try {
+      await apiClient.delete(`/shift-types/${shiftTypeId}/`);
+      setShiftTypes((previous) => previous.filter((shiftType) => shiftType.id !== shiftTypeId));
+      setOpenShiftMenuId(null);
+      setError(null);
+      setSuccess("Vardiya tipi kaldırıldı.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Vardiya tipi kaldırılamadı.");
+    }
   };
 
   useEffect(() => {
@@ -976,7 +990,9 @@ export default function AutoSchedulePage() {
                     <span style={{ ...styles.shiftAccent, background: shiftType.color }} />
                     <div style={styles.shiftNameBlock}>
                       <strong style={styles.shiftName}>{shiftType.name}</strong>
-                      <span style={styles.shiftTime}>{shiftType.startTime}:00 - {shiftType.endTime}:00</span>
+                      <span style={styles.shiftTime}>
+                        {shiftType.startTime.slice(0, 5)} - {shiftType.endTime.slice(0, 5)}
+                      </span>
                     </div>
                     <span
                       style={{
@@ -1033,7 +1049,7 @@ export default function AutoSchedulePage() {
                             type="button"
                             className="auto-shift-action"
                             style={styles.shiftActionItem}
-                            onClick={() => duplicateShiftType(shiftType)}
+                            onClick={() => void duplicateShiftType(shiftType)}
                             role="menuitem"
                           >
                             <Copy size={15} />
@@ -1043,7 +1059,7 @@ export default function AutoSchedulePage() {
                             type="button"
                             className="auto-shift-action auto-shift-action-danger"
                             style={{ ...styles.shiftActionItem, ...styles.shiftActionItemDanger }}
-                            onClick={() => removeShiftType(shiftType.id)}
+                            onClick={() => void removeShiftType(shiftType.id)}
                             role="menuitem"
                           >
                             <Trash2 size={15} />
@@ -1281,7 +1297,7 @@ export default function AutoSchedulePage() {
                 type="button"
                 className="auto-modal-control"
                 style={styles.modalSaveButton}
-                onClick={saveShiftType}
+                onClick={() => void saveShiftType()}
               >
                 <Check size={17} />
                 Kaydet

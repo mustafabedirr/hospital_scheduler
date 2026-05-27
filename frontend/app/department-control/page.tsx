@@ -1,243 +1,746 @@
 "use client";
 
 import type React from "react";
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity,
   AlertTriangle,
   BarChart3,
   BriefcaseMedical,
+  CalendarCheck,
   CalendarDays,
-  ChevronRight,
+  Check,
+  ChevronDown,
   ClipboardList,
   FileText,
   HeartPulse,
-  ListChecks,
+  Info,
+  Loader2,
+  RefreshCw,
+  Save,
   ScanLine,
   Search,
-  Settings,
   ShieldCheck,
   UploadCloud,
   Users,
 } from "lucide-react";
+import { apiClient } from "@/lib/api";
 
-const metrics = [
-  { label: "Toplam Birim", value: "18", note: "Aktif 16 • Pasif 2", icon: Users, tone: "#4f46e5", bg: "#eef2ff" },
-  { label: "Toplam Personel", value: "142", note: "Dolu 126 • Boş 16", icon: Users, tone: "#16a34a", bg: "#ecfdf3" },
-  { label: "Toplam İhtiyaç", value: "158", note: "Dolu 142 • Karşılanmayan 16", icon: ClipboardList, tone: "#2563eb", bg: "#eef5ff" },
-  { label: "Genel Karşılama Oranı", value: "89%", note: "Geçen aya göre ↑ 6%", icon: BarChart3, tone: "#f59e0b", bg: "#fff7ed" },
+type Department = {
+  id: number;
+  name: string;
+  code: string;
+};
+
+type ShiftType = {
+  id: number;
+  name: string;
+  startTime: string;
+  endTime: string;
+  isNight: boolean;
+  color: string;
+};
+
+type UnitRequirement = {
+  id: number;
+  departmentId: number;
+  departmentName: string;
+  shiftTypeId: number;
+  shiftTypeName: string;
+  requiredCount: number;
+  monday: boolean;
+  tuesday: boolean;
+  wednesday: boolean;
+  thursday: boolean;
+  friday: boolean;
+  saturday: boolean;
+  sunday: boolean;
+  isActive: boolean;
+};
+
+type RequirementMatrix = Record<number, Record<WeekdayKey, number>>;
+type HolidayMatrix = Record<number, number>;
+type PlanningShiftRow = Pick<ShiftType, "id" | "name" | "startTime" | "endTime" | "isNight" | "color"> & {
+  virtual?: boolean;
+};
+
+type WeekdayKey =
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday"
+  | "sunday";
+
+const weekdays: Array<{ key: WeekdayKey; short: string; label: string }> = [
+  { key: "monday", short: "Pzt", label: "Pazartesi" },
+  { key: "tuesday", short: "Sal", label: "Salı" },
+  { key: "wednesday", short: "Çar", label: "Çarşamba" },
+  { key: "thursday", short: "Per", label: "Perşembe" },
+  { key: "friday", short: "Cum", label: "Cuma" },
+  { key: "saturday", short: "Cmt", label: "Cumartesi" },
+  { key: "sunday", short: "Paz", label: "Pazar" },
 ];
 
-const tabs = ["Genel Bakış", "Personel", "İhtiyaç Planlaması", "Vardiya Dağılımı", "Performans", "Belgeler"];
+const defaultWorkingDays: WeekdayKey[] = ["monday", "tuesday", "wednesday", "thursday", "friday"];
 
-const departmentStaff = [
-  ["Elif Ömercik", "Hemşire", "Gündüz", "Aktif"],
+const tabs = ["Genel Bakış", "İhtiyaç Planlaması", "Vardiya Dağılımı", "Bayram İhtiyacı", "Belge Okuma"];
+
+const supplementalPlanningRows: PlanningShiftRow[] = [
+  {
+    id: -101,
+    name: "İzinli",
+    startTime: "00:00",
+    endTime: "00:00",
+    isNight: false,
+    color: "#f97316",
+    virtual: true,
+  },
+  {
+    id: -102,
+    name: "Vardiya Yok",
+    startTime: "00:00",
+    endTime: "00:00",
+    isNight: false,
+    color: "#94a3b8",
+    virtual: true,
+  },
+];
+
+const staffRows = [
+  ["Elif Ömercik", "Hemşire", "Mesai", "Aktif"],
   ["Ahmet Soylu", "Teknisyen", "Nöbet", "Aktif"],
   ["Demet Çelik Gelen", "Hemşire", "Mesai", "Aktif"],
   ["Emir Oral", "Hemşire", "Gece", "Aktif"],
 ];
 
-const staffingNeeds = [
-  ["Hekim", "6", "6", "Karşılandı"],
-  ["Hemşire", "9", "8", "1 eksik"],
-  ["ATT / Paramedik", "3", "3", "Karşılandı"],
-  ["Destek Personeli", "1", "0", "1 eksik"],
+const activityRows = [
+  ["İhtiyaç planı güncellendi", "İş günleri için vardiya ihtiyacı yenilendi.", "Bugün 14:30"],
+  ["Vardiya tipi eklendi", "Otomatik Liste ekranından yeni vardiya tipi tanımlandı.", "Dün 16:45"],
+  ["Belge okuma taslağı", "OCR ile personel listesi aktarımı hazırlandı.", "10.05.2026 09:20"],
 ];
 
-const shiftDistributionRows = [
-  ["Gündüz", "08:00 - 16:00", "8 kişi", "#22c55e"],
-  ["Akşam", "16:00 - 00:00", "4 kişi", "#6366f1"],
-  ["Gece", "00:00 - 08:00", "2 kişi", "#1e40af"],
-];
+function createEmptyMatrix(shiftTypes: ShiftType[]): RequirementMatrix {
+  return shiftTypes.reduce<RequirementMatrix>((acc, shiftType) => {
+    acc[shiftType.id] = weekdays.reduce<Record<WeekdayKey, number>>((dayAcc, day) => {
+      dayAcc[day.key] = 0;
+      return dayAcc;
+    }, {} as Record<WeekdayKey, number>);
+    return acc;
+  }, {});
+}
 
-const performanceRows = [
-  ["Doluluk oranı", "92%", "Çok iyi"],
-  ["Plan uyumu", "89%", "İyi"],
-  ["Eksik ihtiyaç", "2", "İyileştirilmeli"],
-  ["Fazla mesai riski", "Düşük", "Kontrol altında"],
-];
+function buildMatrix(shiftTypes: ShiftType[], requirements: UnitRequirement[]) {
+  const matrix = createEmptyMatrix(shiftTypes);
 
-const documentRows = [
-  ["Acil Servis Personel Listesi.xlsx", "Personel listesi", "12.05.2026"],
-  ["Haftalık İhtiyaç Planı.pdf", "İhtiyaç planlaması", "11.05.2026"],
-  ["Vardiya Dağılım Raporu.xlsx", "Vardiya dağılımı", "10.05.2026"],
-];
-const requirementRows = [
-  ["Hekim", "6 / 6", 100, "#16a34a"],
-  ["Hemşire", "8 / 9", 89, "#2563eb"],
-  ["ATT / Paramedik", "3 / 3", 100, "#16a34a"],
-  ["Sekreterya", "2 / 2", 100, "#16a34a"],
-  ["Güvenlik", "1 / 2", 50, "#f59e0b"],
-  ["Destek Personeli", "0 / 1", 0, "#fb7185"],
-];
+  requirements.forEach((requirement) => {
+    if (!matrix[requirement.shiftTypeId]) {
+      matrix[requirement.shiftTypeId] = weekdays.reduce<Record<WeekdayKey, number>>((acc, day) => {
+        acc[day.key] = 0;
+        return acc;
+      }, {} as Record<WeekdayKey, number>);
+    }
 
-const operations = [
-  ["Vardiya Güncellendi", "13 Mayıs 2026 tarihli vardiya planı güncellendi.", "Admin", "13.05.2026 14:30"],
-  ["Personel Eklendi", "Yeni personel Ayşe Yılmaz birime eklendi.", "Admin", "12.05.2026 10:15"],
-  ["İhtiyaç Planı Güncellendi", "Haftalık ihtiyaç planı güncellendi.", "Admin", "11.05.2026 16:45"],
-];
+    weekdays.forEach((day) => {
+      if (requirement[day.key]) {
+        matrix[requirement.shiftTypeId][day.key] = requirement.requiredCount;
+      }
+    });
+  });
+
+  return matrix;
+}
+
+function formatTimeRange(shiftType: ShiftType) {
+  return `${shiftType.startTime.slice(0, 5)} - ${shiftType.endTime.slice(0, 5)}`;
+}
+
+function getShiftKind(shiftType: ShiftType) {
+  const normalized = shiftType.name.toLocaleLowerCase("tr-TR");
+  if (normalized.includes("nöbet") || normalized.includes("nobet")) return "Nöbet";
+  if (shiftType.isNight || normalized.includes("gece")) return "Gece";
+  if (normalized.includes("izin")) return "İzin";
+  if (normalized.includes("vardiya yok") || normalized.includes("çalışmayacak")) return "Vardiya Yok";
+  return "Mesai";
+}
+
+function getShiftTone(shiftType: ShiftType) {
+  const kind = getShiftKind(shiftType);
+  if (kind === "Nöbet" || kind === "Gece") return { bg: "#f3e8ff", text: "#6d28d9", border: "#ddd6fe" };
+  if (kind === "İzin") return { bg: "#fff7ed", text: "#c2410c", border: "#fed7aa" };
+  if (kind === "Vardiya Yok") return { bg: "#f8fafc", text: "#64748b", border: "#e2e8f0" };
+  return { bg: "#ecfdf5", text: "#047857", border: "#bbf7d0" };
+}
+
+function getRequirementRows(shiftTypes: ShiftType[]): PlanningShiftRow[] {
+  const normalizedNames = shiftTypes.map((shiftType) => shiftType.name.toLocaleLowerCase("tr-TR"));
+  const hasLeaveRow = normalizedNames.some((name) => name.includes("izin"));
+  const hasNoShiftRow = normalizedNames.some((name) => name.includes("vardiya yok") || name.includes("çalışmayacak"));
+
+  return [
+    ...shiftTypes,
+    ...supplementalPlanningRows.filter((row) => {
+      const normalized = row.name.toLocaleLowerCase("tr-TR");
+      if (normalized.includes("izin")) return !hasLeaveRow;
+      if (normalized.includes("vardiya yok")) return !hasNoShiftRow;
+      return true;
+    }),
+  ];
+}
+
+function sumMatrix(matrix: RequirementMatrix, shiftTypes: ShiftType[]) {
+  return shiftTypes.reduce((total, shiftType) => {
+    const row = matrix[shiftType.id];
+    if (!row) return total;
+    return total + weekdays.reduce((dayTotal, day) => dayTotal + (row[day.key] || 0), 0);
+  }, 0);
+}
 
 export default function DepartmentControlPage() {
-  const [activeTab, setActiveTab] = useState(tabs[0]);
+  const [activeTab, setActiveTab] = useState(tabs[1]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [shiftTypes, setShiftTypes] = useState<ShiftType[]>([]);
+  const [requirements, setRequirements] = useState<UnitRequirement[]>([]);
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState<number | null>(null);
+  const [matrix, setMatrix] = useState<RequirementMatrix>({});
+  const [holidayNeeds, setHolidayNeeds] = useState<HolidayMatrix>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const selectedDepartment = departments.find((department) => department.id === selectedDepartmentId) ?? null;
+  const totalWeeklyNeed = useMemo(() => sumMatrix(matrix, shiftTypes), [matrix, shiftTypes]);
+  const totalHolidayNeed = useMemo(
+    () => Object.values(holidayNeeds).reduce((total, value) => total + value, 0),
+    [holidayNeeds]
+  );
+  const activeRequirementCount = requirements.filter((item) => item.isActive).length;
+  const isRequirementPlanning = activeTab === "İhtiyaç Planlaması";
+
+  const loadBaseData = useCallback(async () => {
+    setLoading(true);
+    setMessage(null);
+    try {
+      const [departmentResponse, shiftTypeResponse] = await Promise.all([
+        apiClient.get<Department[]>("/departments/"),
+        apiClient.get<{ shiftTypes: ShiftType[] }>("/shift-types/"),
+      ]);
+
+      const nextDepartments = departmentResponse ?? [];
+      const nextShiftTypes = shiftTypeResponse.shiftTypes ?? [];
+      setDepartments(nextDepartments);
+      setShiftTypes(nextShiftTypes);
+      setSelectedDepartmentId((current) => current ?? nextDepartments[0]?.id ?? null);
+      setMatrix((current) => {
+        if (Object.keys(current).length > 0) return current;
+        return createEmptyMatrix(nextShiftTypes);
+      });
+      setHolidayNeeds((current) => {
+        if (Object.keys(current).length > 0) return current;
+        return nextShiftTypes.reduce<HolidayMatrix>((acc, shiftType) => {
+          acc[shiftType.id] = 0;
+          return acc;
+        }, {});
+      });
+    } catch {
+      setMessage("Birim ve vardiya tipi verileri alınamadı.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadRequirements = useCallback(async (departmentId: number, currentShiftTypes: ShiftType[]) => {
+    setMessage(null);
+    try {
+      const response = await apiClient.get<{ unitRequirements: UnitRequirement[] }>(
+        `/unit-requirements/?department=${departmentId}`
+      );
+      const nextRequirements = response.unitRequirements ?? [];
+      setRequirements(nextRequirements);
+      setMatrix(buildMatrix(currentShiftTypes, nextRequirements));
+    } catch {
+      setRequirements([]);
+      setMatrix(createEmptyMatrix(currentShiftTypes));
+      setMessage("Birim ihtiyaçları alınamadı.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBaseData();
+  }, [loadBaseData]);
+
+  useEffect(() => {
+    if (!selectedDepartmentId || shiftTypes.length === 0) return;
+    void loadRequirements(selectedDepartmentId, shiftTypes);
+  }, [loadRequirements, selectedDepartmentId, shiftTypes]);
+
+  const updateNeed = (shiftTypeId: number, day: WeekdayKey, value: number) => {
+    setMatrix((current) => ({
+      ...current,
+      [shiftTypeId]: {
+        ...current[shiftTypeId],
+        [day]: Math.max(0, value),
+      },
+    }));
+  };
+
+  const updateHolidayNeed = (shiftTypeId: number, value: number) => {
+    setHolidayNeeds((current) => ({ ...current, [shiftTypeId]: Math.max(0, value) }));
+  };
+
+  const saveRequirements = async () => {
+    if (!selectedDepartmentId) {
+      setMessage("Önce birim seçilmelidir.");
+      return;
+    }
+
+    setSaving(true);
+    setMessage(null);
+
+    try {
+      await Promise.all(requirements.map((requirement) => apiClient.delete(`/unit-requirements/${requirement.id}/`)));
+
+      const payloads = shiftTypes.flatMap((shiftType) => {
+        const row = matrix[shiftType.id] ?? {};
+        return weekdays
+          .map((day) => ({
+            day,
+            count: Number(row[day.key] || 0),
+          }))
+          .filter((item) => item.count > 0)
+          .map((item) => ({
+            departmentId: selectedDepartmentId,
+            shiftTypeId: shiftType.id,
+            requiredCount: item.count,
+            monday: item.day.key === "monday",
+            tuesday: item.day.key === "tuesday",
+            wednesday: item.day.key === "wednesday",
+            thursday: item.day.key === "thursday",
+            friday: item.day.key === "friday",
+            saturday: item.day.key === "saturday",
+            sunday: item.day.key === "sunday",
+            isActive: true,
+          }));
+      });
+
+      await Promise.all(payloads.map((payload) => apiClient.post("/unit-requirements/", payload)));
+      await loadRequirements(selectedDepartmentId, shiftTypes);
+      setMessage("Birim ihtiyaç planı kaydedildi.");
+    } catch {
+      setMessage("İhtiyaç planı kaydedilemedi.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <main style={styles.page}>
       <header style={styles.header}>
         <div>
-          <h1 style={styles.title}>Birim Kontrolü <ShieldCheck size={19} color="#4f46e5" /></h1>
-          <p style={styles.subtitle}>Birimlerin ihtiyaçlarını, mevcut durumlarını ve personel dağılımını yönetin.</p>
+          <div style={styles.titleRow}>
+            <span style={styles.titleIcon}>
+              <ShieldCheck size={22} />
+            </span>
+            <div>
+              <h1 style={styles.title}>Birim Kontrolü</h1>
+              <p style={styles.subtitle}>
+                Birim yöneticileri iş günü, bayram ve vardiya tipi bazlı personel ihtiyacını burada yönetir.
+              </p>
+            </div>
+          </div>
         </div>
-        <button style={styles.primaryButton}>+ Yeni Birim Ekle</button>
+        <button type="button" style={styles.refreshButton} onClick={() => void loadBaseData()}>
+          <RefreshCw size={16} />
+          Verileri Yenile
+        </button>
       </header>
 
-      <section style={styles.filterCard}>
-        <label><span>Birim Ara</span><div style={styles.input}>Birim adı ara...<Search size={15} /></div></label>
-        <label><span>Kategori</span><div style={styles.select}>Tümü</div></label>
-        <label><span>Grup</span><div style={styles.select}>Tümü</div></label>
-        <label><span>Durum</span><div style={styles.select}>Tümü</div></label>
-        <button style={styles.clearButton}>Filtreleri Temizle</button>
+      <section style={styles.departmentTopCard}>
+        <div style={styles.departmentTitle}>
+          <span style={styles.heartIcon}>
+            <HeartPulse size={22} />
+          </span>
+          <div>
+            <h2>{selectedDepartment?.name ?? "Birim seçilmedi"}</h2>
+            <p>İş gücü ve özel gün ihtiyaçlarınızı otomatik liste motoru üzerinden kullanabilirsiniz.</p>
+          </div>
+        </div>
+        <button type="button" style={styles.primarySmall} onClick={() => setActiveTab("İhtiyaç Planlaması")}>
+          <ClipboardList size={15} />
+          İhtiyaçları Düzenle
+        </button>
       </section>
 
-      <section style={styles.content}>
-        <div style={styles.mainColumn}>
-          <section style={styles.metricsGrid}>
-            {metrics.map((item) => {
-              const Icon = item.icon;
-              return (
-                <article key={item.label} style={styles.metricCard}>
-                  <span style={{ ...styles.metricIcon, color: item.tone, background: item.bg }}><Icon size={24} /></span>
-                  <div>
-                    <p>{item.label}</p>
-                    <strong>{item.value}</strong>
-                    <em>{item.note}</em>
-                  </div>
-                </article>
-              );
-            })}
-          </section>
+      <nav style={styles.pageTabBar} aria-label="Birim kontrolü sekmeleri">
+        {tabs.map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            style={activeTab === tab ? styles.pageTabActive : styles.pageTab}
+            onClick={() => setActiveTab(tab)}
+          >
+            {tab}
+          </button>
+        ))}
+      </nav>
 
-          <section style={styles.departmentCard}>
-            <div style={styles.departmentHeader}>
-              <div style={styles.departmentTitle}>
-                <span style={styles.heartIcon}><HeartPulse size={24} /></span>
-                <div>
-                  <h2>Acil Servis <small>Aktif</small></h2>
-                  <p>Klinik › Acil Birimler</p>
-                  <span>7/24 acil sağlık hizmeti sunan birim. Hasta kabul, triyaj, müdahale ve gözlem hizmetleri.</span>
-                </div>
+      {message ? <div style={message.includes("kaydedildi") ? styles.successMessage : styles.errorMessage}>{message}</div> : null}
+
+      {isRequirementPlanning ? (
+        <section style={styles.fullWidthContent}>
+          {loading ? (
+            <div style={styles.loadingState}>
+              <Loader2 className="department-spin" size={22} />
+              Veriler yükleniyor...
+            </div>
+          ) : (
+            <DepartmentTabContent
+              activeTab={activeTab}
+              shiftTypes={shiftTypes}
+              matrix={matrix}
+              holidayNeeds={holidayNeeds}
+              selectedDepartment={selectedDepartment}
+              departments={departments}
+              selectedDepartmentId={selectedDepartmentId}
+              onDepartmentChange={setSelectedDepartmentId}
+              updateNeed={updateNeed}
+              updateHolidayNeed={updateHolidayNeed}
+              saveRequirements={saveRequirements}
+              saving={saving}
+            />
+          )}
+        </section>
+      ) : (
+        <>
+          <section style={styles.controlCard}>
+            <label style={styles.searchField}>
+              <span>Birim</span>
+              <select
+                style={styles.select}
+                value={selectedDepartmentId ?? ""}
+                onChange={(event) => setSelectedDepartmentId(Number(event.target.value))}
+              >
+                {departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label style={styles.searchField}>
+              <span>Arama</span>
+              <div style={styles.fakeInput}>
+                <Search size={16} />
+                <span>Vardiya tipi, personel veya belge ara...</span>
               </div>
-              <div style={styles.departmentActions}>
-                <button style={styles.outlineButton}><Settings size={16} />Birim Ayarları</button>
-                <button style={styles.primarySmall}><FileText size={16} />Raporla</button>
+            </label>
+            <div style={styles.workingDaysBox}>
+              <strong>Ayarlar kaynaklı iş günleri</strong>
+              <div style={styles.dayPills}>
+                {weekdays.map((day) => (
+                  <span key={day.key} style={defaultWorkingDays.includes(day.key) ? styles.dayPillActive : styles.dayPill}>
+                    {day.short}
+                  </span>
+                ))}
               </div>
             </div>
+          </section>
 
-            <nav style={styles.tabBar}>
-              {tabs.map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  style={activeTab === tab ? styles.activeTab : styles.tab}
-                  onClick={() => setActiveTab(tab)}
-                >
-                  {tab}
-                </button>
-              ))}
-            </nav>
+          <section style={styles.metricsGrid}>
+            <MetricCard icon={BriefcaseMedical} label="Seçili Birim" value={selectedDepartment?.name ?? "-"} note="Birim kapsamı" tone="#3157e8" bg="#eef4ff" />
+            <MetricCard icon={ClipboardList} label="Haftalık İhtiyaç" value={totalWeeklyNeed} note="Gün bazlı toplam vardiya ihtiyacı" tone="#16a34a" bg="#ecfdf5" />
+            <MetricCard icon={CalendarDays} label="Vardiya Tipi" value={shiftTypes.length} note="Otomatik Liste ile ortak kaynak" tone="#7c3aed" bg="#f3e8ff" />
+            <MetricCard icon={CalendarCheck} label="Bayram İhtiyacı" value={totalHolidayNeed} note="Resmi ve dini bayram planı" tone="#f97316" bg="#fff7ed" />
+          </section>
 
-            <DepartmentTabContent activeTab={activeTab} />
-
-            <section style={styles.operationsCard}>
-              <div style={styles.operationsHeader}><h3>Son İşlemler</h3><button>Tümünü Görüntüle <ChevronRight size={14} /></button></div>
-              <table style={styles.operationsTable}>
-                <thead><tr><th>İşlem</th><th>Açıklama</th><th>İşlemi Yapan</th><th>Tarih</th></tr></thead>
-                <tbody>{operations.map((row) => <tr key={row[0]}>{row.map((cell) => <td key={cell}>{cell}</td>)}</tr>)}</tbody>
-              </table>
-            </section>
+          <section style={styles.layout}>
+        <div style={styles.mainColumn}>
+          <section style={styles.departmentCard}>
+            {loading ? (
+              <div style={styles.loadingState}>
+                <Loader2 className="department-spin" size={22} />
+                Veriler yükleniyor...
+              </div>
+            ) : (
+              <DepartmentTabContent
+                activeTab={activeTab}
+                shiftTypes={shiftTypes}
+                matrix={matrix}
+                holidayNeeds={holidayNeeds}
+                selectedDepartment={selectedDepartment}
+                departments={departments}
+                selectedDepartmentId={selectedDepartmentId}
+                onDepartmentChange={setSelectedDepartmentId}
+                updateNeed={updateNeed}
+                updateHolidayNeed={updateHolidayNeed}
+                saveRequirements={saveRequirements}
+                saving={saving}
+              />
+            )}
           </section>
         </div>
 
         <aside style={styles.sideColumn}>
           <section style={styles.sideCard}>
             <h2>İhtiyaç Özeti</h2>
-            <div style={styles.summaryDonut}><strong>158</strong></div>
-            <Legend color="#22c55e" title="Dolu" value="142" percent="89%" />
-            <Legend color="#2563eb" title="Boş" value="16" percent="10%" />
-            <Legend color="#f43f5e" title="Karşılanmayan" value="16" percent="10%" />
+            <div style={styles.summaryDonut}>
+              <strong>{totalWeeklyNeed}</strong>
+              <span>haftalık</span>
+            </div>
+            <Legend color="#22c55e" title="Aktif gereksinim" value={activeRequirementCount} />
+            <Legend color="#7c3aed" title="Tanımlı vardiya tipi" value={shiftTypes.length} />
+            <Legend color="#f97316" title="Bayram ihtiyacı" value={totalHolidayNeed} />
           </section>
 
           <section style={styles.sideCard}>
             <div style={styles.ocrHeader}>
-              <span style={styles.ocrIcon}><ScanLine size={22} /></span>
+              <span style={styles.ocrIcon}>
+                <ScanLine size={22} />
+              </span>
               <div>
                 <h2>Belge Okuma</h2>
-                <p>OCR ile liste ve ihtiyaç verilerini sisteme aktarın.</p>
+                <p>OCR ile liste, ihtiyaç ve çalışan bilgilerini sisteme aktarın.</p>
               </div>
             </div>
             <div style={styles.uploadBox}>
               <UploadCloud size={28} />
               <strong>Liste dosyası yükle</strong>
-              <span>Excel, PDF veya görsel formatındaki personel listelerini okuyabilir.</span>
+              <span>Excel, PDF veya görsel formatındaki personel listeleri için hazır alan.</span>
             </div>
-            {[
-              "Mevcut vardiya listesini tanı",
-              "Birim personel ihtiyacını çıkar",
-              "Çalışan bilgilerini eşleştir",
-            ].map((item) => (
+            {["Mevcut listeyi oku", "Birim ihtiyaçlarını çıkar", "Çalışan bilgilerini eşleştir"].map((item) => (
               <div key={item} style={styles.ocrStep}>
-                <ListChecks size={15} />
+                <Check size={15} />
                 <span>{item}</span>
               </div>
             ))}
-            <button style={styles.ocrButton}>Belgeyi Tara</button>
+            <button style={styles.secondaryAction}>OCR Akışını Başlat</button>
           </section>
 
           <section style={styles.sideCard}>
-            <h2>Hızlı İşlemler</h2>
-            {[
-              { title: "Birim İhtiyaç Planlama", text: "Birim ihtiyaçlarını planlayın", icon: CalendarDays },
-              { title: "Personel Dağılım Raporu", text: "Birim bazlı personel raporunu görüntüleyin", icon: Users },
-              { title: "Karşılanmayan İhtiyaçlar", text: "Karşılanmayan ihtiyaçları görüntüleyin", icon: AlertTriangle },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <button key={item.title} style={styles.quickButton}><Icon size={18} /><span><strong>{item.title}</strong><em>{item.text}</em></span></button>
-              );
-            })}
+            <h2>Son İşlemler</h2>
+            <div style={styles.activityList}>
+              {activityRows.map(([title, text, date]) => (
+                <article key={title} style={styles.activityItem}>
+                  <strong>{title}</strong>
+                  <span>{text}</span>
+                  <em>{date}</em>
+                </article>
+              ))}
+            </div>
           </section>
         </aside>
       </section>
+        </>
+      )}
+
+      <style jsx global>{`
+        .department-spin {
+          animation: departmentSpin 800ms linear infinite;
+        }
+
+        @keyframes departmentSpin {
+          from {
+            transform: rotate(0deg);
+          }
+          to {
+            transform: rotate(360deg);
+          }
+        }
+      `}</style>
     </main>
   );
 }
 
-function DepartmentTabContent({ activeTab }: { activeTab: string }) {
-  if (activeTab === "Personel") {
-    return (
-      <section style={styles.tabPanel}>
-        <PanelHeader
-          title="Birim Personeli"
-          text="Bu birimde görev alan aktif personel ve çalışma durumları."
-        />
-        <DataTable
-          headers={["Personel", "Ünvan", "Planlanan Vardiya", "Durum"]}
-          rows={departmentStaff}
-        />
-      </section>
-    );
-  }
-
+function DepartmentTabContent({
+  activeTab,
+  shiftTypes,
+  matrix,
+  holidayNeeds,
+  selectedDepartment,
+  departments,
+  selectedDepartmentId,
+  onDepartmentChange,
+  updateNeed,
+  updateHolidayNeed,
+  saveRequirements,
+  saving,
+}: {
+  activeTab: string;
+  shiftTypes: ShiftType[];
+  matrix: RequirementMatrix;
+  holidayNeeds: HolidayMatrix;
+  selectedDepartment: Department | null;
+  departments: Department[];
+  selectedDepartmentId: number | null;
+  onDepartmentChange: (departmentId: number) => void;
+  updateNeed: (shiftTypeId: number, day: WeekdayKey, value: number) => void;
+  updateHolidayNeed: (shiftTypeId: number, value: number) => void;
+  saveRequirements: () => Promise<void>;
+  saving: boolean;
+}) {
   if (activeTab === "İhtiyaç Planlaması") {
+    const requirementRows = getRequirementRows(shiftTypes);
+
     return (
-      <section style={styles.tabPanel}>
-        <PanelHeader
-          title="İhtiyaç Planlaması"
-          text="Rol bazında gerekli ve karşılanan personel ihtiyacı."
-        />
-        <DataTable
-          headers={["Rol", "Gerekli", "Mevcut", "Durum"]}
-          rows={staffingNeeds}
-        />
+      <section style={styles.requirementPanel}>
+        <div style={styles.requirementToolbar}>
+          <div style={styles.requirementField}>
+            <span>Planlama Haftası</span>
+            <button type="button" style={styles.weekSelectButton}>
+              <CalendarDays size={16} />
+              5 - 11 Mayıs 2026
+              <ChevronDown size={15} />
+            </button>
+          </div>
+          <div style={styles.weekStepper}>
+            <button type="button" style={styles.weekNavButton} aria-label="Önceki hafta">
+              {"<"}
+            </button>
+            <button type="button" style={styles.weekNavButton} aria-label="Sonraki hafta">
+              {">"}
+            </button>
+          </div>
+          <div style={styles.requirementField}>
+            <span>Birim</span>
+            <select
+              style={styles.requirementSelect}
+              value={selectedDepartmentId ?? ""}
+              onChange={(event) => onDepartmentChange(Number(event.target.value))}
+            >
+              {departments.map((department) => (
+                <option key={department.id} value={department.id}>
+                  {department.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div style={styles.requirementField}>
+            <span>Şablon Yükle</span>
+            <button type="button" style={styles.selectLikeButton}>
+              Seçiniz
+              <ChevronDown size={15} />
+            </button>
+          </div>
+          <div style={styles.requirementActions}>
+            <button type="button" style={styles.templateButton}>
+              Şablon Olarak Kaydet
+            </button>
+            <button type="button" style={styles.saveButton} onClick={() => void saveRequirements()} disabled={saving}>
+              {saving ? <Loader2 className="department-spin" size={16} /> : <Save size={16} />}
+              {saving ? "Kaydediliyor..." : "Planlamayı Kaydet"}
+            </button>
+          </div>
+        </div>
+
+        <div style={styles.weeklyPlanCard}>
+          <div style={styles.weeklyPlanHeader}>
+            <div>
+              <h3>Haftalık İhtiyaç Planı</h3>
+              <p style={styles.weeklyPlanDescription}>
+                Her gün için ihtiyaç duyulan vardiya türlerini ve kişi sayılarını belirleyin.
+                <Info size={13} />
+              </p>
+            </div>
+            <div style={styles.viewToggleGroup}>
+              <button type="button" style={styles.viewToggleActive}>
+                <CalendarDays size={15} />
+                Haftalık
+              </button>
+              <button type="button" style={styles.viewToggle}>
+                Tablo
+              </button>
+              <button type="button" style={styles.viewToggle}>
+                Özet
+              </button>
+            </div>
+          </div>
+
+          <div style={styles.weekCardsGrid}>
+            {weekdays.map((day, index) => {
+              const dayTotal = requirementRows.reduce((total, shiftType) => total + (matrix[shiftType.id]?.[day.key] ?? 0), 0);
+              return (
+                <article key={day.key} style={styles.dayNeedCard}>
+                  <div style={styles.dayNeedHeader}>
+                    <strong>{day.short}</strong>
+                    <span>{index + 5} Mayıs</span>
+                  </div>
+                  <div style={styles.dayNeedRows}>
+                    {requirementRows.map((shiftType) => {
+                      const tone = getShiftTone(shiftType);
+                      const value = matrix[shiftType.id]?.[day.key] ?? 0;
+
+                      return (
+                        <div key={`${shiftType.id}-${day.key}`} style={styles.needStepperRow}>
+                          <span style={styles.needStepperLabel}>
+                            <span style={{ ...styles.shiftDot, background: shiftType.color || tone.text }} />
+                            {shiftType.name}
+                          </span>
+                          <div style={styles.needStepperControl}>
+                            <button
+                              type="button"
+                              style={styles.needStepperButton}
+                              onClick={() => updateNeed(shiftType.id, day.key, value - 1)}
+                              aria-label={`${shiftType.name} azalt`}
+                            >
+                              −
+                            </button>
+                            <input
+                              type="number"
+                              min={0}
+                              style={styles.needStepperInput}
+                              value={value}
+                              onChange={(event) => updateNeed(shiftType.id, day.key, Number(event.target.value))}
+                              aria-label={`${shiftType.name} ${day.label} ihtiyacı`}
+                            />
+                            <button
+                              type="button"
+                              style={styles.needStepperButton}
+                              onClick={() => updateNeed(shiftType.id, day.key, value + 1)}
+                              aria-label={`${shiftType.name} artır`}
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div style={styles.dayTotalBox}>
+                    <span>Toplam</span>
+                    <strong>{dayTotal}</strong>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+
+        <div style={styles.shiftTypeOverview}>
+          <div style={styles.shiftTypeOverviewHeader}>
+            <h3>Vardiya Türleri</h3>
+            <button type="button" style={styles.sortButton}>Sıralamayı Düzenle</button>
+          </div>
+          <div style={styles.shiftTypeOverviewGrid}>
+            {shiftTypes.map((shiftType) => {
+              const tone = getShiftTone(shiftType);
+              const weeklyTotal = weekdays.reduce((total, day) => total + (matrix[shiftType.id]?.[day.key] ?? 0), 0);
+
+              return (
+                <article key={shiftType.id} style={{ ...styles.shiftTypeMiniCard, borderLeftColor: shiftType.color || tone.text }}>
+                  <div>
+                    <strong style={{ color: tone.text }}>{shiftType.name}</strong>
+                    <span>{getShiftKind(shiftType)} vardiyası</span>
+                    <p>{formatTimeRange(shiftType)}</p>
+                  </div>
+                  <div style={styles.shiftTypeMiniFooter}>
+                    <Users size={14} />
+                    <span>{weeklyTotal}</span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
       </section>
     );
   }
@@ -246,100 +749,106 @@ function DepartmentTabContent({ activeTab }: { activeTab: string }) {
     return (
       <section style={styles.tabPanel}>
         <PanelHeader
-          title="Vardiya Dağılımı"
-          text="Birimdeki vardiya türlerinin saat ve kişi bazlı dağılımı."
+          title="Vardiya tipi dağılımı"
+          text="Otomatik Liste ekranında tanımlanan vardiya tipleri burada da görüntülenir."
         />
         <div style={styles.shiftCards}>
-          {shiftDistributionRows.map(([name, hours, count, color]) => (
-            <article key={name} style={{ ...styles.shiftDistributionCard, borderLeftColor: color }}>
-              <span style={{ ...styles.shiftDot, background: color }} />
-              <div>
-                <strong>{name}</strong>
-                <p>{hours}</p>
+          {shiftTypes.map((shiftType) => {
+            const tone = getShiftTone(shiftType);
+            const weeklyTotal = weekdays.reduce((total, day) => total + (matrix[shiftType.id]?.[day.key] ?? 0), 0);
+            return (
+              <article key={shiftType.id} style={{ ...styles.shiftDistributionCard, borderLeftColor: shiftType.color }}>
+                <div style={styles.shiftDistributionHeader}>
+                  <span style={{ ...styles.shiftDotLarge, background: shiftType.color }} />
+                  <div>
+                    <strong>{shiftType.name}</strong>
+                    <p>{formatTimeRange(shiftType)}</p>
+                  </div>
+                </div>
+                <span style={{ ...styles.kindBadge, background: tone.bg, color: tone.text, borderColor: tone.border }}>
+                  {getShiftKind(shiftType)}
+                </span>
+                <em>{weeklyTotal} haftalık ihtiyaç</em>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
+
+  if (activeTab === "Bayram İhtiyacı") {
+    return (
+      <section style={styles.tabPanel}>
+        <PanelHeader
+          title="Resmi ve dini bayram ihtiyacı"
+          text="Özel günlerde korunacak minimum vardiya ihtiyacını belirleyin."
+        />
+        <div style={styles.holidayGrid}>
+          {shiftTypes.map((shiftType) => {
+            const tone = getShiftTone(shiftType);
+            return (
+              <article key={shiftType.id} style={styles.holidayCard}>
+                <div>
+                  <strong>{shiftType.name}</strong>
+                  <span>{formatTimeRange(shiftType)}</span>
+                </div>
+                <span style={{ ...styles.kindBadge, background: tone.bg, color: tone.text, borderColor: tone.border }}>
+                  {getShiftKind(shiftType)}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  style={styles.holidayInput}
+                  value={holidayNeeds[shiftType.id] ?? 0}
+                  onChange={(event) => updateHolidayNeed(shiftType.id, Number(event.target.value))}
+                  aria-label={`${shiftType.name} bayram ihtiyacı`}
+                />
+              </article>
+            );
+          })}
+        </div>
+        <div style={styles.warningBox}>
+          <AlertTriangle size={16} />
+          <span>Bayram ihtiyacı için kalıcı backend alanı henüz yok. Bu bölüm UI akışını hazırlar; kalıcı kayıt için ayrı API eklenmelidir.</span>
+        </div>
+      </section>
+    );
+  }
+
+  if (activeTab === "Belge Okuma") {
+    return (
+      <section style={styles.tabPanel}>
+        <PanelHeader title="OCR ile aktarım" text="Liste, ihtiyaç planı ve personel bilgilerini belge üzerinden içeri alın." />
+        <div style={styles.ocrPanel}>
+          <div style={styles.uploadBoxLarge}>
+            <UploadCloud size={34} />
+            <strong>Belgeyi bu alana yükleyin</strong>
+            <span>Excel, PDF veya görsel dosyası desteklenecek şekilde tasarlanmıştır.</span>
+          </div>
+          <div style={styles.ocrChecklist}>
+            {["Liste satırlarını ayrıştır", "Vardiya tipleriyle eşleştir", "Birim ihtiyaçlarını öner", "Onay sonrası sisteme aktar"].map((item) => (
+              <div key={item}>
+                <Check size={15} />
+                <span>{item}</span>
               </div>
-              <em>{count}</em>
-            </article>
-          ))}
+            ))}
+          </div>
         </div>
-      </section>
-    );
-  }
-
-  if (activeTab === "Performans") {
-    return (
-      <section style={styles.tabPanel}>
-        <PanelHeader
-          title="Performans"
-          text="Birim verimliliği ve planlama uyum göstergeleri."
-        />
-        <div style={styles.performanceGrid}>
-          {performanceRows.map(([label, value, note]) => (
-            <article key={label} style={styles.performanceCard}>
-              <span>{label}</span>
-              <strong>{value}</strong>
-              <em>{note}</em>
-            </article>
-          ))}
-        </div>
-      </section>
-    );
-  }
-
-  if (activeTab === "Belgeler") {
-    return (
-      <section style={styles.tabPanel}>
-        <PanelHeader
-          title="Belgeler"
-          text="Birimle ilişkili personel, ihtiyaç ve vardiya belgeleri."
-        />
-        <DataTable
-          headers={["Belge", "Tür", "Tarih"]}
-          rows={documentRows}
-        />
       </section>
     );
   }
 
   return (
-    <>
+    <section style={styles.tabPanel}>
       <div style={styles.overviewGrid}>
-        <MiniStat title="Toplam Personel" value="18" note="Dolu 16 • Boş 2" icon={Users} />
-        <MiniStat title="Bugünkü Vardiyalı" value="14" note="Gündüz 8 • Gece 6" icon={CalendarDays} />
-        <MiniStat title="Toplam İhtiyaç" value="22" note="Dolu 20 • Karşılanmayan 2" icon={ClipboardList} />
-        <MiniStat title="Karşılama Oranı" value="92%" note="Çok iyi" icon={Activity} />
+        <MiniStat title="Birim Personeli" value="18" note="Aktif çalışan" icon={Users} />
+        <MiniStat title="Haftalık İhtiyaç" value={sumMatrix(matrix, shiftTypes)} note="Toplam vardiya ihtiyacı" icon={ClipboardList} />
+        <MiniStat title="Vardiya Tipleri" value={shiftTypes.length} note="Tanımlı tip" icon={CalendarDays} />
+        <MiniStat title="Plan Uyumu" value="92%" note="Son dönem" icon={BarChart3} />
       </div>
-
-      <div style={styles.analysisGrid}>
-        <section style={styles.innerPanel}>
-          <h3>İhtiyaç Karşılama Durumu</h3>
-          {requirementRows.map(([label, count, width, color]) => (
-            <div key={String(label)} style={styles.requirementRow}>
-              <span>{label}</span>
-              <strong>{count}</strong>
-              <div style={styles.bar}><i style={{ width: `${width}%`, background: String(color) }} /></div>
-              <em>{width}%</em>
-            </div>
-          ))}
-          <button style={styles.outlineButton}>Detaylı Görüntüle</button>
-        </section>
-
-        <section style={styles.innerPanel}>
-          <h3>Vardiya Dağılımı</h3>
-          <div style={styles.donutWrap}>
-            <div style={styles.donut}><strong>14</strong><span>Kişi</span></div>
-            <div style={styles.legend}>
-              <Legend color="#22c55e" title="Gündüz (08:00 - 16:00)" value="8 kişi" percent="57%" />
-              <Legend color="#6366f1" title="Akşam (16:00 - 00:00)" value="4 kişi" percent="29%" />
-              <Legend color="#1e40af" title="Gece (00:00 - 08:00)" value="2 kişi" percent="14%" />
-            </div>
-          </div>
-          <div style={styles.noteBox}>
-            <strong>Notlar</strong>
-            <span>Pazartesi günü için hemşire ihtiyacı 1 kişi olarak planlanmıştır.</span>
-          </div>
-        </section>
-      </div>
-    </>
+      <DataTable headers={["Personel", "Ünvan", "Planlanan Vardiya", "Durum"]} rows={staffRows} />
+    </section>
   );
 }
 
@@ -352,12 +861,58 @@ function PanelHeader({ title, text }: { title: string; text: string }) {
   );
 }
 
+function MetricCard({
+  icon: Icon,
+  label,
+  value,
+  note,
+  tone,
+  bg,
+}: {
+  icon: React.ElementType;
+  label: string;
+  value: React.ReactNode;
+  note: string;
+  tone: string;
+  bg: string;
+}) {
+  return (
+    <article style={styles.metricCard}>
+      <span style={{ ...styles.metricIcon, color: tone, background: bg }}>
+        <Icon size={23} />
+      </span>
+      <div>
+        <p>{label}</p>
+        <strong>{value}</strong>
+        <em>{note}</em>
+      </div>
+    </article>
+  );
+}
+
+function MiniStat({ title, value, note, icon: Icon }: { title: string; value: React.ReactNode; note: string; icon: React.ElementType }) {
+  return (
+    <article style={styles.miniStat}>
+      <span>
+        <Icon size={20} />
+      </span>
+      <div>
+        <p>{title}</p>
+        <strong>{value}</strong>
+        <em>{note}</em>
+      </div>
+    </article>
+  );
+}
+
 function DataTable({ headers, rows }: { headers: string[]; rows: string[][] }) {
   return (
     <table style={styles.tabTable}>
       <thead>
         <tr>
-          {headers.map((header) => <th key={header}>{header}</th>)}
+          {headers.map((header) => (
+            <th key={header}>{header}</th>
+          ))}
         </tr>
       </thead>
       <tbody>
@@ -375,77 +930,909 @@ function DataTable({ headers, rows }: { headers: string[]; rows: string[][] }) {
   );
 }
 
-function MiniStat({ title, value, note, icon: Icon }: { title: string; value: string; note: string; icon: React.ElementType }) {
+function Legend({ color, title, value }: { color: string; title: string; value: React.ReactNode }) {
   return (
-    <article style={styles.miniStat}>
-      <span><Icon size={20} /></span>
-      <div><p>{title}</p><strong>{value}</strong><em>{note}</em></div>
-    </article>
-  );
-}
-
-function Legend({ color, title, value, percent }: { color: string; title: string; value: string; percent: string }) {
-  return (
-    <div style={styles.legendRow}><span style={{ background: color }} /><p>{title}</p><strong>{value}</strong><em>{percent}</em></div>
+    <div style={styles.legendRow}>
+      <span style={{ background: color }} />
+      <p>{title}</p>
+      <strong>{value}</strong>
+    </div>
   );
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  page: { height: "100%", overflow: "auto", padding: 28, background: "linear-gradient(135deg,#f8fbff,#f3f7ff)", color: "#101a36" },
-  header: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 },
-  title: { display: "flex", alignItems: "center", gap: 8, margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: "-0.035em" },
-  subtitle: { margin: "8px 0 0", color: "#5f6d88", fontSize: 14, fontWeight: 600 },
-  primaryButton: { height: 44, border: 0, borderRadius: 10, background: "#4f46e5", color: "#fff", fontWeight: 700, padding: "0 18px", boxShadow: "0 16px 30px rgba(79,70,229,.22)" },
-  filterCard: { display: "grid", gridTemplateColumns: "1.3fr .8fr .8fr .8fr 150px", gap: 14, border: "1px solid #e0e7f3", borderRadius: 16, background: "rgba(255,255,255,.92)", padding: 18, marginBottom: 18, boxShadow: "0 16px 38px rgba(23,37,84,.06)" },
-  input: { height: 40, border: "1px solid #dbe5f6", borderRadius: 10, padding: "0 12px", display: "flex", alignItems: "center", justifyContent: "space-between", color: "#8a96ad", background: "#fff" },
-  select: { height: 40, border: "1px solid #dbe5f6", borderRadius: 10, padding: "0 12px", display: "flex", alignItems: "center", background: "#fff", fontWeight: 700 },
-  clearButton: { alignSelf: "end", height: 40, border: 0, borderRadius: 10, background: "#eef2ff", color: "#4f46e5", fontWeight: 700 },
-  content: { display: "grid", gridTemplateColumns: "1fr 330px", gap: 20 },
-  mainColumn: { minWidth: 0 },
-  sideColumn: { display: "flex", flexDirection: "column", gap: 16 },
-  metricsGrid: { display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 14, marginBottom: 16 },
-  metricCard: { minHeight: 104, border: "1px solid #e0e7f3", borderRadius: 16, background: "#fff", padding: 18, display: "flex", alignItems: "center", gap: 16, boxShadow: "0 16px 38px rgba(23,37,84,.06)" },
-  metricIcon: { width: 52, height: 52, borderRadius: 14, display: "inline-flex", alignItems: "center", justifyContent: "center" },
-  departmentCard: { border: "1px solid #e0e7f3", borderRadius: 18, background: "#fff", overflow: "hidden", boxShadow: "0 16px 38px rgba(23,37,84,.07)" },
-  departmentHeader: { display: "flex", justifyContent: "space-between", padding: 20, borderBottom: "1px solid #e9eef7" },
-  departmentTitle: { display: "flex", gap: 16 },
-  heartIcon: { width: 48, height: 48, borderRadius: 14, background: "#f1edff", color: "#6d5dfc", display: "inline-flex", alignItems: "center", justifyContent: "center" },
-  departmentActions: { display: "flex", gap: 10, alignItems: "center" },
-  outlineButton: { height: 40, border: "1px solid #dbe5f6", borderRadius: 10, background: "#fff", color: "#334155", fontWeight: 700, padding: "0 14px", display: "inline-flex", alignItems: "center", gap: 8 },
-  primarySmall: { height: 40, border: 0, borderRadius: 10, background: "#2563eb", color: "#fff", fontWeight: 700, padding: "0 14px", display: "inline-flex", alignItems: "center", gap: 8 },
-  tabBar: { display: "grid", gridTemplateColumns: "repeat(6,1fr)", padding: "0 18px", borderBottom: "1px solid #e9eef7" },
-  tab: { height: 48, border: 0, background: "transparent", color: "#53617e", fontWeight: 700, cursor: "pointer", transition: "color 160ms ease, background 160ms ease" },
-  activeTab: { height: 48, border: 0, background: "linear-gradient(180deg,#f8faff,#fff)", color: "#4f46e5", fontWeight: 700, borderBottom: "2px solid #4f46e5", cursor: "pointer" },
-  tabPanel: { padding: 18 },
-  panelHeader: { marginBottom: 14 },
-  tabTable: { width: "100%", borderCollapse: "separate", borderSpacing: 0, overflow: "hidden", border: "1px solid #e5ebf5", borderRadius: 14, fontSize: 13 },
-  statusPill: { display: "inline-flex", alignItems: "center", borderRadius: 999, padding: "5px 10px", background: "#eef2ff", color: "#4f46e5", fontWeight: 700 },
-  shiftCards: { display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12 },
-  shiftDistributionCard: { minHeight: 92, border: "1px solid #e5ebf5", borderLeft: "4px solid #4f46e5", borderRadius: 14, padding: 14, display: "grid", gridTemplateColumns: "12px 1fr auto", gap: 12, alignItems: "center", background: "#fff" },
-  shiftDot: { width: 10, height: 10, borderRadius: 999 },
-  performanceGrid: { display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 12 },
-  performanceCard: { border: "1px solid #e5ebf5", borderRadius: 14, padding: 16, background: "linear-gradient(180deg,#fff,#f8fbff)", display: "flex", flexDirection: "column", gap: 8 },
-  overviewGrid: { display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 12, padding: 18 },
-  miniStat: { border: "1px solid #e5ebf5", borderRadius: 14, padding: 14, display: "flex", gap: 12, alignItems: "center" },
-  analysisGrid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, padding: "0 18px 18px" },
-  innerPanel: { border: "1px solid #e5ebf5", borderRadius: 14, padding: 16 },
-  requirementRow: { display: "grid", gridTemplateColumns: "130px 48px 1fr 40px", gap: 10, alignItems: "center", marginBottom: 12, fontSize: 13 },
-  bar: { height: 6, borderRadius: 99, background: "#e8edf6", overflow: "hidden" },
-  donutWrap: { display: "grid", gridTemplateColumns: "150px 1fr", gap: 20, alignItems: "center" },
-  donut: { width: 132, height: 132, borderRadius: 999, background: "radial-gradient(circle,#fff 44%,transparent 45%),conic-gradient(#22c55e 0 57%,#6366f1 57% 86%,#1e40af 86% 100%)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" },
-  legend: { display: "flex", flexDirection: "column", gap: 12 },
-  legendRow: { display: "grid", gridTemplateColumns: "10px 1fr auto auto", gap: 10, alignItems: "center", fontSize: 13 },
-  noteBox: { marginTop: 16, borderRadius: 12, background: "#f5f7ff", padding: 14, display: "flex", flexDirection: "column", gap: 6, color: "#5f6d88" },
-  operationsCard: { padding: 18, borderTop: "1px solid #e9eef7" },
-  operationsHeader: { display: "flex", justifyContent: "space-between", alignItems: "center" },
-  operationsTable: { width: "100%", borderCollapse: "collapse", fontSize: 13 },
-  sideCard: { border: "1px solid #e0e7f3", borderRadius: 18, background: "#fff", padding: 20, boxShadow: "0 16px 38px rgba(23,37,84,.06)" },
-  summaryDonut: { width: 120, height: 120, borderRadius: 999, margin: "12px auto 18px", background: "radial-gradient(circle,#fff 45%,transparent 46%),conic-gradient(#22c55e 0 89%,#2563eb 89% 96%,#f43f5e 96% 100%)", display: "flex", alignItems: "center", justifyContent: "center" },
-  categoryRow: { display: "grid", gridTemplateColumns: "1fr auto", gap: 10, marginTop: 14 },
-  ocrHeader: { display: "flex", gap: 12, alignItems: "center", marginBottom: 14 },
-  ocrIcon: { width: 44, height: 44, borderRadius: 14, background: "#eef2ff", color: "#4f46e5", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  uploadBox: { minHeight: 132, border: "1px dashed #b9c8df", borderRadius: 16, background: "linear-gradient(180deg,#f8fbff,#ffffff)", color: "#4f46e5", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", gap: 8, padding: 16, marginBottom: 12 },
-  ocrStep: { display: "flex", alignItems: "center", gap: 9, minHeight: 34, borderRadius: 10, color: "#334155", fontSize: 13, fontWeight: 700 },
-  ocrButton: { width: "100%", height: 40, marginTop: 12, border: 0, borderRadius: 12, background: "#4f46e5", color: "#fff", fontWeight: 700, boxShadow: "0 14px 26px rgba(79,70,229,.2)" },
-  quickButton: { width: "100%", border: "1px solid #e5ebf5", borderRadius: 12, background: "#fff", padding: 12, display: "flex", alignItems: "center", gap: 12, marginTop: 10, textAlign: "left" },
+  page: {
+    minHeight: "100%",
+    overflow: "auto",
+    padding: 28,
+    background: "linear-gradient(135deg,#f8fbff,#f3f7ff)",
+    color: "#101a36",
+  },
+  header: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 18,
+  },
+  titleRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: 14,
+  },
+  titleIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    background: "#eef2ff",
+    color: "#4f46e5",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  title: {
+    margin: 0,
+    fontSize: 26,
+    fontWeight: 700,
+    letterSpacing: "-0.035em",
+  },
+  subtitle: {
+    margin: "7px 0 0",
+    color: "#5f6d88",
+    fontSize: 14,
+    fontWeight: 600,
+  },
+  refreshButton: {
+    height: 42,
+    border: "1px solid #dbe5f6",
+    borderRadius: 12,
+    background: "#fff",
+    color: "#3157e8",
+    fontWeight: 700,
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 8,
+    padding: "0 14px",
+    cursor: "pointer",
+  },
+  controlCard: {
+    display: "grid",
+    gridTemplateColumns: "260px 1fr 330px",
+    gap: 14,
+    border: "1px solid #e0e7f3",
+    borderRadius: 18,
+    background: "rgba(255,255,255,.94)",
+    padding: 16,
+    marginBottom: 16,
+    boxShadow: "0 16px 38px rgba(23,37,84,.06)",
+  },
+  departmentTopCard: {
+    minHeight: 74,
+    border: "1px solid #dfe7f4",
+    borderRadius: 16,
+    background: "rgba(255,255,255,.92)",
+    padding: "14px 18px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 18,
+    marginBottom: 12,
+    boxShadow: "0 14px 34px rgba(23,37,84,.05)",
+  },
+  pageTabBar: {
+    height: 54,
+    border: "1px solid #dfe7f4",
+    borderRadius: 14,
+    background: "rgba(255,255,255,.96)",
+    display: "grid",
+    gridTemplateColumns: "repeat(5,1fr)",
+    alignItems: "stretch",
+    marginBottom: 12,
+    overflow: "hidden",
+    boxShadow: "0 10px 26px rgba(23,37,84,.04)",
+  },
+  pageTab: {
+    position: "relative",
+    border: 0,
+    background: "transparent",
+    color: "#53617e",
+    fontSize: 14,
+    fontWeight: 700,
+    cursor: "pointer",
+  },
+  pageTabActive: {
+    position: "relative",
+    border: 0,
+    background: "linear-gradient(180deg,#ffffff,#fbfcff)",
+    color: "#3157e8",
+    fontSize: 14,
+    fontWeight: 800,
+    cursor: "pointer",
+    boxShadow: "inset 0 -3px 0 #6d5df6",
+  },
+  searchField: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 7,
+    fontSize: 12,
+    fontWeight: 700,
+    color: "#273653",
+  },
+  select: {
+    height: 42,
+    border: "1px solid #dbe5f6",
+    borderRadius: 12,
+    padding: "0 12px",
+    background: "#fff",
+    color: "#10204a",
+    fontWeight: 700,
+    outline: "none",
+  },
+  fakeInput: {
+    height: 42,
+    border: "1px solid #dbe5f6",
+    borderRadius: 12,
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    padding: "0 12px",
+    background: "#fff",
+    color: "#8a96ad",
+  },
+  workingDaysBox: {
+    border: "1px solid #e5ebf5",
+    borderRadius: 14,
+    padding: "10px 12px",
+    background: "#f8fbff",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  dayPills: {
+    display: "flex",
+    gap: 6,
+  },
+  dayPill: {
+    minWidth: 34,
+    height: 28,
+    borderRadius: 8,
+    background: "#edf2f7",
+    color: "#64748b",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontSize: 12,
+    fontWeight: 800,
+  },
+  dayPillActive: {
+    minWidth: 34,
+    height: 28,
+    borderRadius: 8,
+    background: "#4f46e5",
+    color: "#fff",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontSize: 12,
+    fontWeight: 800,
+    boxShadow: "0 10px 20px rgba(79,70,229,.18)",
+  },
+  successMessage: {
+    marginBottom: 14,
+    border: "1px solid #bbf7d0",
+    borderRadius: 12,
+    background: "#ecfdf5",
+    color: "#047857",
+    padding: "10px 14px",
+    fontSize: 13,
+    fontWeight: 700,
+  },
+  errorMessage: {
+    marginBottom: 14,
+    border: "1px solid #fecaca",
+    borderRadius: 12,
+    background: "#fff1f2",
+    color: "#dc2626",
+    padding: "10px 14px",
+    fontSize: 13,
+    fontWeight: 700,
+  },
+  metricsGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(4,1fr)",
+    gap: 14,
+    marginBottom: 16,
+  },
+  metricCard: {
+    minHeight: 104,
+    border: "1px solid #e0e7f3",
+    borderRadius: 18,
+    background: "#fff",
+    padding: 18,
+    display: "flex",
+    alignItems: "center",
+    gap: 16,
+    boxShadow: "0 16px 38px rgba(23,37,84,.06)",
+  },
+  metricIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 15,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  layout: {
+    display: "grid",
+    gridTemplateColumns: "1fr 330px",
+    gap: 20,
+  },
+  fullWidthContent: {
+    minWidth: 0,
+  },
+  mainColumn: {
+    minWidth: 0,
+  },
+  sideColumn: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 16,
+  },
+  departmentCard: {
+    border: "1px solid #e0e7f3",
+    borderRadius: 20,
+    background: "#fff",
+    overflow: "hidden",
+    boxShadow: "0 16px 38px rgba(23,37,84,.07)",
+  },
+  departmentHeader: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 20,
+    borderBottom: "1px solid #e9eef7",
+  },
+  departmentTitle: {
+    display: "flex",
+    alignItems: "center",
+    gap: 15,
+  },
+  heartIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    background: "#f1edff",
+    color: "#6d5dfc",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primarySmall: {
+    height: 40,
+    border: 0,
+    borderRadius: 11,
+    background: "#4f46e5",
+    color: "#fff",
+    fontWeight: 700,
+    padding: "0 14px",
+    cursor: "pointer",
+    boxShadow: "0 14px 24px rgba(79,70,229,.2)",
+  },
+  tabBar: {
+    display: "grid",
+    gridTemplateColumns: "repeat(5,1fr)",
+    padding: "0 18px",
+    borderBottom: "1px solid #e9eef7",
+  },
+  tab: {
+    height: 48,
+    border: 0,
+    background: "transparent",
+    color: "#53617e",
+    fontWeight: 700,
+    cursor: "pointer",
+  },
+  activeTab: {
+    height: 48,
+    border: 0,
+    background: "linear-gradient(180deg,#f8faff,#fff)",
+    color: "#4f46e5",
+    fontWeight: 700,
+    borderBottom: "2px solid #4f46e5",
+    cursor: "pointer",
+  },
+  loadingState: {
+    minHeight: 340,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    color: "#64748b",
+    fontWeight: 700,
+  },
+  tabPanel: {
+    padding: 18,
+  },
+  panelHeader: {
+    marginBottom: 14,
+  },
+  requirementPanel: {
+    padding: 14,
+    background: "#f8fbff",
+    display: "flex",
+    flexDirection: "column",
+    gap: 12,
+  },
+  requirementToolbar: {
+    border: "1px solid #dfe7f4",
+    borderRadius: 16,
+    background: "rgba(255,255,255,.96)",
+    padding: 16,
+    display: "grid",
+    gridTemplateColumns: "220px 84px 260px 250px 1fr",
+    alignItems: "end",
+    gap: 14,
+    boxShadow: "0 14px 32px rgba(23,37,84,.05)",
+  },
+  requirementField: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 7,
+    color: "#263653",
+    fontSize: 12,
+    fontWeight: 800,
+  },
+  weekSelectButton: {
+    height: 40,
+    border: "1px solid #dbe5f6",
+    borderRadius: 12,
+    background: "#fff",
+    color: "#172044",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    padding: "0 12px",
+    fontSize: 13,
+    fontWeight: 700,
+    cursor: "pointer",
+  },
+  selectLikeButton: {
+    height: 40,
+    border: "1px solid #dbe5f6",
+    borderRadius: 12,
+    background: "#fff",
+    color: "#172044",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    padding: "0 13px",
+    fontSize: 13,
+    fontWeight: 700,
+    cursor: "pointer",
+  },
+  requirementSelect: {
+    height: 40,
+    border: "1px solid #dbe5f6",
+    borderRadius: 12,
+    background: "#fff",
+    color: "#172044",
+    padding: "0 13px",
+    fontSize: 13,
+    fontWeight: 700,
+    outline: "none",
+    cursor: "pointer",
+  },
+  weekStepper: {
+    display: "flex",
+    gap: 8,
+  },
+  weekNavButton: {
+    width: 40,
+    height: 40,
+    border: "1px solid #dbe5f6",
+    borderRadius: 12,
+    background: "#fff",
+    color: "#64748b",
+    fontSize: 24,
+    lineHeight: 1,
+    cursor: "pointer",
+  },
+  requirementActions: {
+    display: "flex",
+    justifyContent: "flex-end",
+    gap: 10,
+  },
+  templateButton: {
+    height: 40,
+    border: "1px solid #b8c8ff",
+    borderRadius: 12,
+    background: "#fff",
+    color: "#3157e8",
+    fontWeight: 800,
+    padding: "0 15px",
+    cursor: "pointer",
+  },
+  weeklyPlanCard: {
+    border: "1px solid #dfe7f4",
+    borderRadius: 18,
+    background: "#fff",
+    padding: 18,
+    boxShadow: "0 14px 32px rgba(23,37,84,.05)",
+  },
+  weeklyPlanHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 16,
+    marginBottom: 16,
+  },
+  weeklyPlanDescription: {
+    margin: "6px 0 0",
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 6,
+    color: "#66748e",
+    fontSize: 13,
+    fontWeight: 600,
+  },
+  viewToggleGroup: {
+    display: "flex",
+    gap: 8,
+    border: "1px solid #dfe7f4",
+    borderRadius: 12,
+    padding: 4,
+    background: "#fff",
+  },
+  viewToggle: {
+    height: 34,
+    border: 0,
+    borderRadius: 9,
+    background: "transparent",
+    color: "#596781",
+    fontSize: 13,
+    fontWeight: 700,
+    padding: "0 12px",
+    cursor: "pointer",
+  },
+  viewToggleActive: {
+    height: 34,
+    border: 0,
+    borderRadius: 9,
+    background: "#f0edff",
+    color: "#4f46e5",
+    fontSize: 13,
+    fontWeight: 800,
+    padding: "0 13px",
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 7,
+    cursor: "pointer",
+  },
+  weekCardsGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(7,minmax(150px,1fr))",
+    gap: 8,
+  },
+  dayNeedCard: {
+    border: "1px solid #e1e8f4",
+    borderRadius: 14,
+    background: "linear-gradient(180deg,#fff,#fbfcff)",
+    padding: 9,
+    display: "flex",
+    flexDirection: "column",
+    gap: 9,
+    minWidth: 0,
+  },
+  dayNeedHeader: {
+    textAlign: "center",
+    borderBottom: "1px solid #edf2fa",
+    paddingBottom: 7,
+    color: "#263653",
+    display: "flex",
+    flexDirection: "column",
+    gap: 2,
+  },
+  dayNeedRows: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 8,
+  },
+  needStepperRow: {
+    minHeight: 42,
+    border: "1px solid #e3eaf5",
+    borderRadius: 11,
+    background: "#fff",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    padding: "0 8px",
+  },
+  needStepperLabel: {
+    minWidth: 0,
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 7,
+    color: "#25334f",
+    fontSize: 12,
+    fontWeight: 700,
+    overflow: "hidden",
+    whiteSpace: "nowrap",
+    textOverflow: "ellipsis",
+  },
+  needStepperControl: {
+    height: 28,
+    border: "1px solid #e2e8f4",
+    borderRadius: 10,
+    background: "#fbfdff",
+    display: "grid",
+    gridTemplateColumns: "26px 30px 26px",
+    alignItems: "center",
+    flexShrink: 0,
+  },
+  needStepperButton: {
+    width: 26,
+    height: 26,
+    border: 0,
+    background: "transparent",
+    color: "#66748e",
+    fontSize: 16,
+    fontWeight: 800,
+    cursor: "pointer",
+  },
+  needStepperInput: {
+    width: 30,
+    height: 26,
+    border: 0,
+    background: "transparent",
+    color: "#101a36",
+    textAlign: "center",
+    fontSize: 13,
+    fontWeight: 800,
+    outline: "none",
+  },
+  dayTotalBox: {
+    marginTop: "auto",
+    minHeight: 46,
+    borderRadius: 12,
+    background: "linear-gradient(180deg,#f8f7ff,#ffffff)",
+    color: "#2440a9",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    fontSize: 12,
+    fontWeight: 800,
+  },
+  shiftTypeOverview: {
+    border: "1px solid #dfe7f4",
+    borderRadius: 18,
+    background: "#fff",
+    padding: 18,
+    boxShadow: "0 14px 32px rgba(23,37,84,.05)",
+  },
+  shiftTypeOverviewHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  sortButton: {
+    border: 0,
+    background: "transparent",
+    color: "#7a879d",
+    fontSize: 12,
+    fontWeight: 800,
+    cursor: "pointer",
+  },
+  shiftTypeOverviewGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(4,minmax(0,1fr))",
+    gap: 12,
+  },
+  shiftTypeMiniCard: {
+    border: "1px solid #e1e8f4",
+    borderLeft: "4px solid #22c55e",
+    borderRadius: 14,
+    background: "#fff",
+    padding: 14,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  shiftTypeMiniFooter: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 5,
+    color: "#243754",
+    fontSize: 12,
+    fontWeight: 800,
+  },
+  matrixWrap: {
+    border: "1px solid #e5ebf5",
+    borderRadius: 16,
+    overflow: "auto",
+  },
+  matrixTable: {
+    width: "100%",
+    borderCollapse: "separate",
+    borderSpacing: 0,
+    minWidth: 860,
+  },
+  shiftInfo: {
+    display: "grid",
+    gridTemplateColumns: "12px minmax(160px,1fr) auto",
+    gap: 10,
+    alignItems: "center",
+  },
+  shiftDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 999,
+  },
+  needInput: {
+    width: 66,
+    height: 34,
+    border: "1px solid #dbe5f6",
+    borderRadius: 10,
+    textAlign: "center",
+    fontWeight: 800,
+    color: "#101a36",
+    background: "#fff",
+    outline: "none",
+  },
+  saveBar: {
+    marginTop: 14,
+    border: "1px solid #dbeafe",
+    borderRadius: 14,
+    background: "#eff6ff",
+    color: "#3157e8",
+    padding: 12,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    fontSize: 13,
+    fontWeight: 700,
+  },
+  saveButton: {
+    height: 40,
+    border: 0,
+    borderRadius: 11,
+    background: "#3157e8",
+    color: "#fff",
+    fontWeight: 800,
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 8,
+    padding: "0 14px",
+    cursor: "pointer",
+  },
+  shiftCards: {
+    display: "grid",
+    gridTemplateColumns: "repeat(3,minmax(0,1fr))",
+    gap: 12,
+  },
+  shiftDistributionCard: {
+    minHeight: 132,
+    border: "1px solid #e5ebf5",
+    borderLeft: "4px solid #4f46e5",
+    borderRadius: 16,
+    padding: 15,
+    background: "#fff",
+    display: "flex",
+    flexDirection: "column",
+    gap: 12,
+  },
+  shiftDistributionHeader: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+  },
+  shiftDotLarge: {
+    width: 13,
+    height: 13,
+    borderRadius: 999,
+    flexShrink: 0,
+  },
+  kindBadge: {
+    display: "inline-flex",
+    alignSelf: "flex-start",
+    border: "1px solid",
+    borderRadius: 999,
+    padding: "5px 10px",
+    fontSize: 12,
+    fontWeight: 800,
+  },
+  holidayGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(2,minmax(0,1fr))",
+    gap: 12,
+  },
+  holidayCard: {
+    border: "1px solid #e5ebf5",
+    borderRadius: 16,
+    background: "#fff",
+    padding: 14,
+    display: "grid",
+    gridTemplateColumns: "1fr auto 80px",
+    alignItems: "center",
+    gap: 12,
+  },
+  holidayInput: {
+    width: 76,
+    height: 36,
+    border: "1px solid #dbe5f6",
+    borderRadius: 10,
+    textAlign: "center",
+    fontWeight: 800,
+  },
+  warningBox: {
+    marginTop: 14,
+    display: "flex",
+    gap: 10,
+    alignItems: "center",
+    border: "1px solid #fed7aa",
+    borderRadius: 14,
+    background: "#fff7ed",
+    color: "#c2410c",
+    padding: 12,
+    fontSize: 13,
+    fontWeight: 700,
+  },
+  overviewGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(4,1fr)",
+    gap: 12,
+    marginBottom: 14,
+  },
+  miniStat: {
+    border: "1px solid #e5ebf5",
+    borderRadius: 15,
+    padding: 14,
+    display: "flex",
+    gap: 12,
+    alignItems: "center",
+    background: "#fff",
+  },
+  tabTable: {
+    width: "100%",
+    borderCollapse: "separate",
+    borderSpacing: 0,
+    overflow: "hidden",
+    border: "1px solid #e5ebf5",
+    borderRadius: 14,
+    fontSize: 13,
+  },
+  statusPill: {
+    display: "inline-flex",
+    alignItems: "center",
+    borderRadius: 999,
+    padding: "5px 10px",
+    background: "#eef2ff",
+    color: "#4f46e5",
+    fontWeight: 700,
+  },
+  ocrPanel: {
+    display: "grid",
+    gridTemplateColumns: "1fr 320px",
+    gap: 16,
+  },
+  uploadBoxLarge: {
+    minHeight: 220,
+    border: "1px dashed #b9c8df",
+    borderRadius: 18,
+    background: "linear-gradient(180deg,#f8fbff,#ffffff)",
+    color: "#4f46e5",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    textAlign: "center",
+    gap: 9,
+    padding: 20,
+  },
+  ocrChecklist: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 10,
+  },
+  sideCard: {
+    border: "1px solid #e0e7f3",
+    borderRadius: 18,
+    background: "#fff",
+    padding: 20,
+    boxShadow: "0 16px 38px rgba(23,37,84,.06)",
+  },
+  summaryDonut: {
+    width: 122,
+    height: 122,
+    borderRadius: 999,
+    margin: "12px auto 18px",
+    background: "radial-gradient(circle,#fff 45%,transparent 46%),conic-gradient(#22c55e 0 66%,#7c3aed 66% 86%,#f97316 86% 100%)",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  legendRow: {
+    display: "grid",
+    gridTemplateColumns: "10px 1fr auto",
+    gap: 10,
+    alignItems: "center",
+    fontSize: 13,
+    fontWeight: 700,
+    marginTop: 10,
+  },
+  ocrHeader: {
+    display: "flex",
+    gap: 12,
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  ocrIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    background: "#eef2ff",
+    color: "#4f46e5",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  uploadBox: {
+    minHeight: 132,
+    border: "1px dashed #b9c8df",
+    borderRadius: 16,
+    background: "linear-gradient(180deg,#f8fbff,#ffffff)",
+    color: "#4f46e5",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    textAlign: "center",
+    gap: 8,
+    padding: 16,
+    marginBottom: 12,
+  },
+  ocrStep: {
+    display: "flex",
+    alignItems: "center",
+    gap: 9,
+    minHeight: 34,
+    borderRadius: 10,
+    color: "#334155",
+    fontSize: 13,
+    fontWeight: 700,
+  },
+  secondaryAction: {
+    width: "100%",
+    height: 40,
+    marginTop: 12,
+    border: 0,
+    borderRadius: 12,
+    background: "#4f46e5",
+    color: "#fff",
+    fontWeight: 700,
+    boxShadow: "0 14px 26px rgba(79,70,229,.2)",
+  },
+  activityList: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 10,
+  },
+  activityItem: {
+    border: "1px solid #e5ebf5",
+    borderRadius: 14,
+    padding: 12,
+    display: "flex",
+    flexDirection: "column",
+    gap: 5,
+    background: "#fff",
+  },
 };
