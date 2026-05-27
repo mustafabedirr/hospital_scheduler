@@ -10,6 +10,8 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   FileText,
   HeartPulse,
@@ -24,8 +26,6 @@ import {
   Table,
   UploadCloud,
   Users,
-  Pencil,
-  Plus,
 } from "lucide-react";
 import { apiClient } from "@/lib/api";
 
@@ -351,13 +351,15 @@ export default function DepartmentControlPage() {
             </div>
           </div>
           <div style={{ display: "flex", gap: 12 }}>
-            <button type="button" className="interactive-element" style={styles.refreshButton} onClick={() => void loadBaseData()}>
+            <button
+              type="button"
+              className="interactive-element"
+              style={styles.refreshIconButton}
+              onClick={() => void loadBaseData()}
+              aria-label="Verileri yenile"
+              title="Verileri yenile"
+            >
               <RefreshCw size={16} />
-              Verileri Yenile
-            </button>
-            <button type="button" className="primary-btn" style={styles.primarySmall} onClick={() => setActiveTab("İhtiyaç Planlaması")}>
-              <ClipboardList size={15} />
-              İhtiyaçları Düzenle
             </button>
           </div>
         </section>
@@ -544,6 +546,53 @@ export default function DepartmentControlPage() {
           margin: 0;
         }
 
+        .need-stepper-row {
+          transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+        }
+
+        .need-stepper-row:hover {
+          border-color: #c8d5ec !important;
+          background: #fbfdff !important;
+          box-shadow: 0 8px 18px rgba(15, 23, 42, 0.05);
+        }
+
+        .need-stepper-button {
+          opacity: 0.82;
+          transition: opacity 180ms ease, transform 160ms ease, background 180ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+        }
+
+        .need-stepper-button:hover {
+          opacity: 1;
+          border-color: #c7d2fe !important;
+          background: #eef2ff !important;
+          color: #3157e8 !important;
+          box-shadow: 0 6px 14px rgba(49, 87, 232, 0.12);
+          transform: translateY(-1px) scale(1.04);
+        }
+
+        .need-stepper-button:active {
+          transform: scale(0.9);
+          box-shadow: none !important;
+        }
+
+        .week-picker-nav {
+          transition: background 180ms ease, color 180ms ease, transform 160ms ease;
+        }
+
+        .week-picker-nav:not(:disabled):hover {
+          background: #eef2ff !important;
+          color: #3157e8 !important;
+        }
+
+        .week-picker-nav:not(:disabled):active {
+          transform: scale(0.94);
+        }
+
+        .week-picker-nav:disabled {
+          cursor: not-allowed !important;
+          opacity: 0.42;
+        }
+
         @keyframes departmentSpin {
           from {
             transform: rotate(0deg);
@@ -650,6 +699,12 @@ function DepartmentTabContent({
 
   const weeks = ["5 - 11 Mayıs 2026", "12 - 18 Mayıs 2026", "19 - 25 Mayıs 2026", "26 Mayıs - 1 Haziran 2026"];
   const templates = ["Yaz Dönemi Şablonu", "Ramazan Şablonu", "Standart Kış Şablonu"];
+  const currentWeekIndex = Math.max(0, weeks.indexOf(selectedWeek));
+  const goToWeek = (direction: -1 | 1) => {
+    const nextIndex = Math.min(weeks.length - 1, Math.max(0, currentWeekIndex + direction));
+    setSelectedWeek(weeks[nextIndex]);
+    setIsWeekDropdownOpen(false);
+  };
 
   if (activeTab === "İhtiyaç Planlaması") {
     const requirementRows = getRequirementRows(shiftTypes);
@@ -659,30 +714,44 @@ function DepartmentTabContent({
         <div style={styles.requirementToolbar}>
           <div style={styles.requirementField}>
             <span>Planlama Haftası</span>
-            <div style={{ position: "relative" }}>
-              <button type="button" className="interactive-element" style={styles.weekSelectButton} onClick={() => { setIsWeekDropdownOpen(!isWeekDropdownOpen); setIsTemplateDropdownOpen(false); }}>
-                <CalendarDays size={16} />
-                {selectedWeek}
-                <ChevronDown size={12} />
+            <div style={styles.weekPickerGroup}>
+              <button
+                type="button"
+                className="week-picker-nav"
+                style={styles.weekPickerNavLeft}
+                onClick={() => goToWeek(-1)}
+                aria-label="Önceki hafta"
+                disabled={currentWeekIndex === 0}
+              >
+                <ChevronLeft size={15} />
               </button>
-              {isWeekDropdownOpen && (
-                <div style={styles.dropdownMenu}>
-                  {weeks.map(week => (
-                    <button key={week} type="button" className="dropdown-item-btn" style={styles.dropdownItem} onClick={() => { setSelectedWeek(week); setIsWeekDropdownOpen(false); }}>
-                      {week}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
+                <button type="button" className="interactive-element" style={styles.weekSelectButton} onClick={() => { setIsWeekDropdownOpen(!isWeekDropdownOpen); setIsTemplateDropdownOpen(false); }}>
+                  <CalendarDays size={16} />
+                  {selectedWeek}
+                  <ChevronDown size={12} />
+                </button>
+                {isWeekDropdownOpen && (
+                  <div style={styles.dropdownMenu}>
+                    {weeks.map(week => (
+                      <button key={week} type="button" className="dropdown-item-btn" style={styles.dropdownItem} onClick={() => { setSelectedWeek(week); setIsWeekDropdownOpen(false); }}>
+                        {week}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                className="week-picker-nav"
+                style={styles.weekPickerNavRight}
+                onClick={() => goToWeek(1)}
+                aria-label="Sonraki hafta"
+                disabled={currentWeekIndex === weeks.length - 1}
+              >
+                <ChevronRight size={15} />
+              </button>
             </div>
-          </div>
-          <div style={styles.weekStepper}>
-            <button type="button" className="interactive-element" style={styles.weekNavButton} aria-label="Önceki hafta" onClick={() => alert("Önceki haftaya geçildi")}>
-              {"<"}
-            </button>
-            <button type="button" className="interactive-element" style={styles.weekNavButton} aria-label="Sonraki hafta" onClick={() => alert("Sonraki haftaya geçildi")}>
-              {">"}
-            </button>
           </div>
           <div style={styles.requirementField}>
             <span>Birim</span>
@@ -783,7 +852,7 @@ function DepartmentTabContent({
                         const value = matrix[shiftType.id]?.[day.key] ?? 0;
 
                         return (
-                          <div key={`${shiftType.id}-${day.key}`} style={styles.needStepperRow}>
+                          <div key={`${shiftType.id}-${day.key}`} className="need-stepper-row" style={styles.needStepperRow}>
                             <span style={styles.needStepperLabel}>
                               <span style={{ ...styles.shiftDot, background: shiftType.color || tone.text }} />
                               {shiftType.name}
@@ -791,6 +860,7 @@ function DepartmentTabContent({
                             <div style={styles.needStepperControl}>
                               <button
                                 type="button"
+                                className="need-stepper-button"
                                 style={styles.needStepperButton}
                                 onClick={() => updateNeed(shiftType.id, day.key, value - 1)}
                                 aria-label={`${shiftType.name} azalt`}
@@ -808,6 +878,7 @@ function DepartmentTabContent({
                               />
                               <button
                                 type="button"
+                                className="need-stepper-button"
                                 style={styles.needStepperButton}
                                 onClick={() => updateNeed(shiftType.id, day.key, value + 1)}
                                 aria-label={`${shiftType.name} artır`}
@@ -899,39 +970,6 @@ function DepartmentTabContent({
           )}
         </div>
 
-        <div style={styles.shiftTypeOverview}>
-          <div style={styles.shiftTypeOverviewHeader}>
-            <h3>Vardiya Türleri</h3>
-            <button type="button" style={styles.sortButton}>Sıralamayı Düzenle</button>
-          </div>
-          <div style={styles.shiftTypeOverviewGrid}>
-            {shiftTypes.map((shiftType) => {
-              const tone = getShiftTone(shiftType);
-              const weeklyTotal = weekdays.reduce((total, day) => total + (matrix[shiftType.id]?.[day.key] ?? 0), 0);
-
-              return (
-                <article key={shiftType.id} style={{ ...styles.shiftTypeMiniCard, borderLeftColor: shiftType.color || tone.text }}>
-                  <div style={styles.shiftTypeMiniCardContent}>
-                    <strong style={{ ...styles.shiftTypeMiniCardTitle, color: tone.text }}>{shiftType.name}</strong>
-                    <span style={styles.shiftTypeMiniCardSub}>{getShiftKind(shiftType)} vardiyası</span>
-                    <p style={styles.shiftTypeMiniCardTime}>{formatTimeRange(shiftType)}</p>
-                    <div style={styles.shiftTypeMiniFooter}>
-                      <Users size={14} />
-                      <span>{weeklyTotal}</span>
-                    </div>
-                  </div>
-                  <button type="button" style={styles.shiftTypeEditButton}>
-                    <Pencil size={14} />
-                  </button>
-                </article>
-              );
-            })}
-          </div>
-          <button type="button" style={styles.addShiftTypeButton}>
-            <Plus size={16} />
-            Vardiya Türü Ekle
-          </button>
-        </div>
       </section>
     );
   }
@@ -1137,7 +1175,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     overflow: "hidden",
-    padding: "24px 28px",
+    padding: "16px 18px 16px 10px",
     background: "linear-gradient(135deg,#f8fbff,#f3f7ff)",
     color: "#101a36",
     boxSizing: "border-box",
@@ -1188,6 +1226,19 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "0 14px",
     cursor: "pointer",
   },
+  refreshIconButton: {
+    width: 40,
+    height: 40,
+    border: "1px solid #dbe5f6",
+    borderRadius: 12,
+    background: "#fff",
+    color: "#3157e8",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    cursor: "pointer",
+    padding: 0,
+  },
   controlCard: {
     display: "grid",
     gridTemplateColumns: "260px 1fr 330px",
@@ -1204,7 +1255,7 @@ const styles: Record<string, React.CSSProperties> = {
     border: "1px solid #dfe7f4",
     borderRadius: 16,
     background: "rgba(255,255,255,.94)",
-    marginBottom: 16,
+    marginBottom: 10,
     boxShadow: "0 14px 34px rgba(23,37,84,.05)",
     flexShrink: 0,
     display: "flex",
@@ -1392,7 +1443,7 @@ const styles: Record<string, React.CSSProperties> = {
   layout: {
     display: "grid",
     gridTemplateColumns: "1fr 330px",
-    gap: 20,
+    gap: 14,
     flex: 1,
     overflow: "hidden",
   },
@@ -1496,23 +1547,24 @@ const styles: Record<string, React.CSSProperties> = {
     marginBottom: 14,
   },
   requirementPanel: {
-    padding: "0 6px 14px 0",
+    padding: "0 0 0 0",
     background: "transparent",
     display: "flex",
     flexDirection: "column",
-    gap: 16,
+    gap: 10,
     flex: 1,
-    overflowY: "auto",
+    minHeight: 0,
+    overflow: "hidden",
   },
   requirementToolbar: {
     border: "1px solid #dfe7f4",
     borderRadius: 16,
     background: "rgba(255,255,255,.96)",
-    padding: 16,
+    padding: 12,
     display: "grid",
-    gridTemplateColumns: "220px 84px 260px 250px 1fr",
+    gridTemplateColumns: "322px 260px 250px 1fr",
     alignItems: "end",
-    gap: 14,
+    gap: 12,
     boxShadow: "0 14px 32px rgba(23,37,84,.05)",
     flexShrink: 0,
   },
@@ -1526,8 +1578,11 @@ const styles: Record<string, React.CSSProperties> = {
   },
   weekSelectButton: {
     height: 40,
-    border: "1px solid #dbe5f6",
-    borderRadius: 12,
+    width: "100%",
+    border: 0,
+    borderLeft: "1px solid #e8eef8",
+    borderRight: "1px solid #e8eef8",
+    borderRadius: 0,
     background: "#fff",
     color: "#172044",
     display: "flex",
@@ -1538,6 +1593,39 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: 13,
     fontWeight: 700,
     cursor: "pointer",
+  },
+  weekPickerGroup: {
+    height: 40,
+    display: "flex",
+    alignItems: "stretch",
+    border: "1px solid #dbe5f6",
+    borderRadius: 12,
+    background: "#fff",
+    overflow: "hidden",
+  },
+  weekPickerNavLeft: {
+    width: 40,
+    border: 0,
+    background: "#fff",
+    color: "#64748b",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    cursor: "pointer",
+    padding: 0,
+    flexShrink: 0,
+  },
+  weekPickerNavRight: {
+    width: 40,
+    border: 0,
+    background: "#fff",
+    color: "#64748b",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    cursor: "pointer",
+    padding: 0,
+    flexShrink: 0,
   },
   selectLikeButton: {
     height: 40,
@@ -1626,7 +1714,10 @@ const styles: Record<string, React.CSSProperties> = {
     background: "#fff",
     padding: "10px 10px 10px",
     boxShadow: "0 14px 32px rgba(23,37,84,.05)",
-    flexShrink: 0,
+    flex: 1,
+    minHeight: 0,
+    display: "flex",
+    flexDirection: "column",
   },
   weeklyPlanHeader: {
     display: "flex",
@@ -1640,7 +1731,8 @@ const styles: Record<string, React.CSSProperties> = {
     margin: 0,
     fontSize: 18,
     fontWeight: 700,
-    color: "#0f172a",
+    color: "#243754",
+    letterSpacing: "-0.02em",
   },
   weeklyPlanDescription: {
     margin: "6px 0 0",
@@ -1694,6 +1786,8 @@ const styles: Record<string, React.CSSProperties> = {
     background: "#f1f5f9",
     gap: 1,
     overflow: "hidden",
+    flex: 1,
+    minHeight: 0,
   },
   dayNeedCard: {
     flex: 1,
@@ -1701,6 +1795,7 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     background: "#fff",
     minWidth: 0,
+    minHeight: 0,
   },
   dayNeedHeader: {
     textAlign: "center",
@@ -1720,11 +1815,13 @@ const styles: Record<string, React.CSSProperties> = {
     color: "#64748b",
   },
   dayNeedRows: {
-    padding: 12,
+    padding: "clamp(8px, 1vh, 12px)",
     display: "flex",
     flexDirection: "column",
-    gap: 8,
+    gap: "clamp(6px, 0.9vh, 8px)",
     flex: 1,
+    justifyContent: "space-evenly",
+    minHeight: 0,
   },
   needStepperRow: {
     height: 38,
@@ -1751,15 +1848,15 @@ const styles: Record<string, React.CSSProperties> = {
   needStepperControl: {
     display: "flex",
     alignItems: "center",
-    gap: 4,
+    gap: 2,
     flexShrink: 0,
   },
   needStepperButton: {
-    width: 24,
-    height: 24,
-    border: "1px solid #e2e8f0",
-    borderRadius: 8,
-    background: "#fff",
+    width: 20,
+    height: 20,
+    border: "1px solid transparent",
+    borderRadius: 999,
+    background: "transparent",
     color: "#64748b",
     fontSize: 14,
     fontWeight: 700,
@@ -1790,7 +1887,7 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     alignItems: "center",
     gap: 2,
-    margin: "12px 10px 10px 10px",
+    margin: "8px 10px 10px 10px",
   },
   dayTotalLabel: {
     fontSize: 12,
