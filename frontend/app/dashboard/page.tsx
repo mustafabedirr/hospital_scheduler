@@ -299,6 +299,7 @@ export default function DashboardPage() {
   const [schedulePage, setSchedulePage] = useState(1);
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [assistantPosition, setAssistantPosition] = useState<{ x: number; y: number } | null>(null);
+  const [assistantHomePosition, setAssistantHomePosition] = useState<{ x: number; y: number } | null>(null);
   const [isAssistantDragging, setIsAssistantDragging] = useState(false);
   const [assistantTilt, setAssistantTilt] = useState(0);
   const assistantDragRef = useRef<{
@@ -562,6 +563,22 @@ export default function DashboardPage() {
     };
   }, []);
 
+  const getAssistantHomePosition = useCallback(() => {
+    if (typeof window === "undefined") return { x: 28, y: 28 };
+
+    const avatarSize = 92;
+    const margin = 20;
+    const pageRect = dashboardMainRef.current?.getBoundingClientRect();
+    const bounds = pageRect ?? {
+      left: 0,
+      top: 0,
+      right: window.innerWidth,
+      bottom: window.innerHeight,
+    };
+
+    return clampAssistantPosition(bounds.left + margin, bounds.bottom - avatarSize - margin);
+  }, [clampAssistantPosition]);
+
   const cancelAssistantMomentum = useCallback(() => {
     if (assistantMomentumRef.current !== null) {
       window.cancelAnimationFrame(assistantMomentumRef.current);
@@ -583,13 +600,28 @@ export default function DashboardPage() {
     const target = dashboardMainRef.current;
     if (!target || typeof ResizeObserver === "undefined") return;
 
+    const syncAssistantBounds = () => {
+      const home = getAssistantHomePosition();
+      setAssistantHomePosition(home);
+      setAssistantPosition((current) => {
+        if (!current) {
+          assistantPositionRef.current = home;
+          return home;
+        }
+        const next = clampAssistantPosition(current.x, current.y);
+        assistantPositionRef.current = next;
+        return next;
+      });
+    };
+
     const observer = new ResizeObserver(() => {
-      setAssistantPosition((current) => (current ? clampAssistantPosition(current.x, current.y) : current));
+      syncAssistantBounds();
     });
     observer.observe(target);
+    syncAssistantBounds();
 
     const handleWindowResize = () => {
-      setAssistantPosition((current) => (current ? clampAssistantPosition(current.x, current.y) : current));
+      syncAssistantBounds();
     };
     window.addEventListener("resize", handleWindowResize);
 
@@ -597,7 +629,41 @@ export default function DashboardPage() {
       observer.disconnect();
       window.removeEventListener("resize", handleWindowResize);
     };
-  }, [clampAssistantPosition]);
+  }, [clampAssistantPosition, getAssistantHomePosition]);
+
+  const animateAssistantToHome = useCallback(() => {
+    cancelAssistantMomentum();
+
+    const start = assistantPositionRef.current ?? getAssistantHomePosition();
+    const target = getAssistantHomePosition();
+    const startTime = performance.now();
+    const duration = 420;
+
+    const moveHome = (timestamp: number) => {
+      const progress = Math.min(1, (timestamp - startTime) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const next = {
+        x: start.x + (target.x - start.x) * eased,
+        y: start.y + (target.y - start.y) * eased,
+      };
+
+      assistantPositionRef.current = next;
+      setAssistantPosition(next);
+      setAssistantTilt((1 - eased) * Math.max(-8, Math.min(8, (target.x - start.x) / 30)));
+
+      if (progress >= 1) {
+        assistantMomentumRef.current = null;
+        assistantPositionRef.current = target;
+        setAssistantPosition(target);
+        setAssistantTilt(0);
+        return;
+      }
+
+      assistantMomentumRef.current = window.requestAnimationFrame(moveHome);
+    };
+
+    assistantMomentumRef.current = window.requestAnimationFrame(moveHome);
+  }, [cancelAssistantMomentum, getAssistantHomePosition]);
 
   const startAssistantMomentum = useCallback((rawVelocityX: number, rawVelocityY: number) => {
     cancelAssistantMomentum();
@@ -695,14 +761,22 @@ export default function DashboardPage() {
     setIsAssistantDragging(false);
 
     if (drag.moved) {
-      startAssistantMomentum(drag.velocityX, drag.velocityY);
+      const current = assistantPositionRef.current ?? getAssistantHomePosition();
+      const home = getAssistantHomePosition();
+      const distanceToHome = Math.hypot(current.x - home.x, current.y - home.y);
+
+      if (distanceToHome <= 180) {
+        animateAssistantToHome();
+      } else {
+        startAssistantMomentum(drag.velocityX, drag.velocityY);
+      }
     } else {
       setAssistantTilt(0);
     }
     window.setTimeout(() => {
       assistantClickSuppressedRef.current = false;
     }, 0);
-  }, [startAssistantMomentum]);
+  }, [animateAssistantToHome, getAssistantHomePosition, startAssistantMomentum]);
 
   const handleAssistantTriggerClick = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
     if (!assistantClickSuppressedRef.current) return;
@@ -773,10 +847,13 @@ export default function DashboardPage() {
       <style jsx global>{`
         .dashboard-main-responsive {
           width: 100%;
+          height: 100dvh;
         }
 
         .dashboard-grid-responsive {
           grid-template-columns: minmax(0, 1fr) minmax(260px, 300px) !important;
+          height: 100%;
+          min-height: 0;
         }
 
         .dashboard-metric-grid-responsive {
@@ -1071,29 +1148,36 @@ export default function DashboardPage() {
 
           <section className="dashboard-bottom-insights-responsive" style={styles.bottomInsights}>
             <article
-              style={{ ...styles.chartCard, ...styles.clickableCard }}
+              style={{
+                ...styles.chartCard,
+                ...styles.clickableCard,
+                ...(isDistributionHovered ? styles.distributionCardHover : null),
+              }}
               role="button"
               tabIndex={0}
+              onMouseEnter={() => setIsDistributionHovered(true)}
+              onMouseLeave={() => setIsDistributionHovered(false)}
               onClick={() => setActiveModal("distribution")}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") setActiveModal("distribution");
               }}
             >
-              <h3 style={styles.chartTitle}>Vardiya Dağılımı</h3>
-              <div style={styles.bottomDistribution}>
-                <div style={styles.bigDonut}>
-                  <strong>{plannedShiftCount}</strong>
-                  <span>Toplam Vardiya</span>
-                </div>
-                <div style={styles.bottomLegend}>
-                  {(distributionItems.length ? distributionItems.slice(0, 4) : [
-                    { type: "Mesai", count: 14, percent: 44, color: "#43bf76" },
-                    { type: "Nöbet", count: 10, percent: 31, color: "#7c3aed" },
-                    { type: "İzinli", count: 4, percent: 13, color: "#f59e0b" },
-                    { type: "Dinlenme", count: 4, percent: 12, color: "#a8b3c7" },
-                  ]).map((item) => (
-                    <span key={item.type}><i style={{ ...styles.distributionDot, background: item.color }} />{item.type} <b>{item.count} (%{item.percent})</b></span>
-                  ))}
+              <div style={styles.sideTitleRow}>
+                <h3 style={{ ...styles.chartTitle, margin: 0 }}>Dağılım Analizi</h3>
+                <span style={styles.sideActionText}>Detay</span>
+              </div>
+              <div style={styles.distributionWrap}>
+                <div
+                  style={{
+                    ...styles.donutChart,
+                    ...(isDistributionHovered ? styles.donutChartHover : null),
+                  }}
+                />
+                <div style={styles.distributionList}>
+                  <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#7ccf9a" }} />Gündüz <b>56%</b></span>
+                  <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#6ca1ff" }} />Akşam <b>28%</b></span>
+                  <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#9a7cf4" }} />Gece <b>12%</b></span>
+                  <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#cbd5e1" }} />Boş <b>4%</b></span>
                 </div>
               </div>
             </article>
@@ -1176,41 +1260,6 @@ export default function DashboardPage() {
           </section>
 
           <section
-            style={{
-              ...styles.sideCard,
-              ...styles.clickableSideCard,
-              ...(isDistributionHovered ? styles.distributionCardHover : null),
-            }}
-            role="button"
-            tabIndex={0}
-            onMouseEnter={() => setIsDistributionHovered(true)}
-            onMouseLeave={() => setIsDistributionHovered(false)}
-            onClick={() => setActiveModal("distribution")}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") setActiveModal("distribution");
-            }}
-          >
-            <div style={styles.sideTitleRow}>
-              <h3 style={{ ...styles.sideTitle, margin: 0 }}>Dağılım Analizi</h3>
-              <span style={styles.sideActionText}>Detay</span>
-            </div>
-            <div style={styles.distributionWrap}>
-              <div
-                style={{
-                  ...styles.donutChart,
-                  ...(isDistributionHovered ? styles.donutChartHover : null),
-                }}
-              />
-              <div style={styles.distributionList}>
-                <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#7ccf9a" }} />Gündüz <b>56%</b></span>
-                <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#6ca1ff" }} />Akşam <b>28%</b></span>
-                <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#9a7cf4" }} />Gece <b>12%</b></span>
-                <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#cbd5e1" }} />Boş <b>4%</b></span>
-              </div>
-            </div>
-          </section>
-
-          <section
             style={{ ...styles.sideCard, ...styles.clickableSideCard }}
             role="button"
             tabIndex={0}
@@ -1266,6 +1315,20 @@ export default function DashboardPage() {
         </aside>
       </div>
 
+      {assistantHomePosition ? (
+        <div
+          style={{
+            ...styles.assistantDock,
+            left: assistantHomePosition.x - 10,
+            top: assistantHomePosition.y - 10,
+          }}
+          aria-hidden="true"
+        >
+          <span style={styles.assistantDockRing} />
+          <span style={styles.assistantDockLabel}>AI</span>
+        </div>
+      ) : null}
+
       <Popover open={isAssistantOpen} onOpenChange={handleAssistantOpenChange}>
         <DraggableCore
           nodeRef={assistantNodeRef}
@@ -1284,6 +1347,7 @@ export default function DashboardPage() {
                 right: "auto",
                 bottom: "auto",
               } : null),
+              opacity: assistantPosition ? 1 : 0,
             }}
           >
             <PopoverTrigger asChild>
@@ -1591,27 +1655,29 @@ export default function DashboardPage() {
 
 const styles: Record<string, React.CSSProperties> = {
   main: {
-    height: "100%",
+    height: "100dvh",
     minHeight: 0,
     overflow: "auto",
-    padding: "12px 20px 22px",
+    padding: "12px 20px",
     background: "linear-gradient(135deg,#f8fbff 0%,#f3f7ff 100%)",
     fontFamily: "'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
     color: "#0f1b3d",
     boxSizing: "border-box",
   },
   dashboardGrid: {
-    minHeight: "100%",
+    height: "100%",
+    minHeight: 0,
     display: "grid",
     gridTemplateColumns: "minmax(760px, 1fr) 300px",
     gap: 16,
-    alignItems: "start",
+    alignItems: "stretch",
   },
   leftColumn: {
     display: "flex",
     flexDirection: "column",
     gap: 14,
     minWidth: 0,
+    height: "100%",
     minHeight: 0,
   },
   errorStack: {
@@ -1620,9 +1686,11 @@ const styles: Record<string, React.CSSProperties> = {
   },
   rightColumn: {
     display: "grid",
+    gridTemplateRows: "min-content minmax(0, 1fr) min-content",
     gridAutoRows: "min-content",
     alignContent: "stretch",
     gap: 14,
+    height: "100%",
     minHeight: 0,
     overflow: "visible",
   },
@@ -2083,6 +2151,44 @@ const styles: Record<string, React.CSSProperties> = {
     display: "grid",
     justifyItems: "end",
     pointerEvents: "auto",
+    transition: "opacity 180ms ease",
+  },
+  assistantDock: {
+    position: "fixed",
+    width: 112,
+    height: 112,
+    zIndex: 60,
+    display: "grid",
+    placeItems: "center",
+    borderRadius: 28,
+    border: "1px dashed rgba(99, 102, 241, 0.36)",
+    background: "linear-gradient(135deg, rgba(238, 242, 255, 0.76), rgba(255, 255, 255, 0.48))",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.85), 0 18px 38px rgba(79,70,229,0.08)",
+    backdropFilter: "blur(8px)",
+    pointerEvents: "none",
+  },
+  assistantDockRing: {
+    width: 78,
+    height: 78,
+    borderRadius: "50%",
+    border: "1px solid rgba(99, 102, 241, 0.28)",
+    background: "radial-gradient(circle at 50% 40%, rgba(255,255,255,0.9) 0%, rgba(224,231,255,0.58) 54%, rgba(129,140,248,0.18) 100%)",
+    boxShadow: "inset 0 0 0 10px rgba(255,255,255,0.42)",
+  },
+  assistantDockLabel: {
+    position: "absolute",
+    bottom: 10,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    minWidth: 32,
+    height: 22,
+    borderRadius: 999,
+    background: "#ffffff",
+    color: "#4f46e5",
+    fontSize: 11,
+    fontWeight: 900,
+    boxShadow: "0 8px 18px rgba(79,70,229,0.14)",
   },
   assistantFloatingButton: {
     position: "relative",
@@ -2454,9 +2560,12 @@ const styles: Record<string, React.CSSProperties> = {
     display: "grid",
     gridTemplateColumns: "1fr 1.3fr 1.3fr",
     gap: 14,
+    flex: 1,
+    minHeight: 210,
   },
   chartCard: {
-    minHeight: 190,
+    minHeight: 0,
+    height: "100%",
     borderRadius: 12,
     border: "1px solid #dfe7f4",
     background: "#ffffff",
