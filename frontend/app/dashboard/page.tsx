@@ -315,6 +315,7 @@ export default function DashboardPage() {
   const assistantMomentumRef = useRef<number | null>(null);
   const dashboardMainRef = useRef<HTMLElement | null>(null);
   const assistantNodeRef = useRef<HTMLDivElement>(null);
+  const assistantDockRef = useRef<HTMLDivElement>(null);
   const assistantPositionRef = useRef<{ x: number; y: number } | null>(null);
 
   const weekDates = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)), [weekStart]);
@@ -562,6 +563,19 @@ export default function DashboardPage() {
     };
   }, []);
 
+  const getAssistantDockPosition = useCallback(() => {
+    if (typeof window === "undefined") return { x: 28, y: 28 };
+
+    const avatarSize = 92;
+    const dockRect = assistantDockRef.current?.getBoundingClientRect();
+    if (!dockRect) return clampAssistantPosition(window.innerWidth - 116, window.innerHeight - 116);
+
+    return clampAssistantPosition(
+      dockRect.left + (dockRect.width - avatarSize) / 2,
+      dockRect.top + (dockRect.height - avatarSize) / 2,
+    );
+  }, [clampAssistantPosition]);
+
   const cancelAssistantMomentum = useCallback(() => {
     if (assistantMomentumRef.current !== null) {
       window.cancelAnimationFrame(assistantMomentumRef.current);
@@ -583,13 +597,23 @@ export default function DashboardPage() {
     const target = dashboardMainRef.current;
     if (!target || typeof ResizeObserver === "undefined") return;
 
+    const syncAssistantPosition = () => {
+      setAssistantPosition((current) => {
+        const next = current ? clampAssistantPosition(current.x, current.y) : getAssistantDockPosition();
+        assistantPositionRef.current = next;
+        return next;
+      });
+    };
+
     const observer = new ResizeObserver(() => {
-      setAssistantPosition((current) => (current ? clampAssistantPosition(current.x, current.y) : current));
+      syncAssistantPosition();
     });
     observer.observe(target);
+    if (assistantDockRef.current) observer.observe(assistantDockRef.current);
+    syncAssistantPosition();
 
     const handleWindowResize = () => {
-      setAssistantPosition((current) => (current ? clampAssistantPosition(current.x, current.y) : current));
+      syncAssistantPosition();
     };
     window.addEventListener("resize", handleWindowResize);
 
@@ -597,7 +621,41 @@ export default function DashboardPage() {
       observer.disconnect();
       window.removeEventListener("resize", handleWindowResize);
     };
-  }, [clampAssistantPosition]);
+  }, [clampAssistantPosition, getAssistantDockPosition]);
+
+  const animateAssistantToDock = useCallback(() => {
+    cancelAssistantMomentum();
+
+    const start = assistantPositionRef.current ?? getAssistantDockPosition();
+    const target = getAssistantDockPosition();
+    const startTime = performance.now();
+    const duration = 380;
+
+    const moveToDock = (timestamp: number) => {
+      const progress = Math.min(1, (timestamp - startTime) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const next = {
+        x: start.x + (target.x - start.x) * eased,
+        y: start.y + (target.y - start.y) * eased,
+      };
+
+      assistantPositionRef.current = next;
+      setAssistantPosition(next);
+      setAssistantTilt((1 - eased) * Math.max(-8, Math.min(8, (target.x - start.x) / 30)));
+
+      if (progress >= 1) {
+        assistantMomentumRef.current = null;
+        assistantPositionRef.current = target;
+        setAssistantPosition(target);
+        setAssistantTilt(0);
+        return;
+      }
+
+      assistantMomentumRef.current = window.requestAnimationFrame(moveToDock);
+    };
+
+    assistantMomentumRef.current = window.requestAnimationFrame(moveToDock);
+  }, [cancelAssistantMomentum, getAssistantDockPosition]);
 
   const startAssistantMomentum = useCallback((rawVelocityX: number, rawVelocityY: number) => {
     cancelAssistantMomentum();
@@ -695,14 +753,22 @@ export default function DashboardPage() {
     setIsAssistantDragging(false);
 
     if (drag.moved) {
-      startAssistantMomentum(drag.velocityX, drag.velocityY);
+      const current = assistantPositionRef.current ?? getAssistantDockPosition();
+      const dock = getAssistantDockPosition();
+      const distanceToDock = Math.hypot(current.x - dock.x, current.y - dock.y);
+
+      if (distanceToDock <= 150) {
+        animateAssistantToDock();
+      } else {
+        startAssistantMomentum(drag.velocityX, drag.velocityY);
+      }
     } else {
       setAssistantTilt(0);
     }
     window.setTimeout(() => {
       assistantClickSuppressedRef.current = false;
     }, 0);
-  }, [startAssistantMomentum]);
+  }, [animateAssistantToDock, getAssistantDockPosition, startAssistantMomentum]);
 
   const handleAssistantTriggerClick = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
     if (!assistantClickSuppressedRef.current) return;
@@ -773,10 +839,13 @@ export default function DashboardPage() {
       <style jsx global>{`
         .dashboard-main-responsive {
           width: 100%;
+          height: 100dvh;
         }
 
         .dashboard-grid-responsive {
           grid-template-columns: minmax(0, 1fr) minmax(260px, 300px) !important;
+          height: 100%;
+          min-height: 0;
         }
 
         .dashboard-metric-grid-responsive {
@@ -1235,6 +1304,13 @@ export default function DashboardPage() {
             </div>
             <button type="button" style={styles.allUpdatesButton} onClick={() => setActiveModal("updates")}>Tüm Güncellemeleri Gör</button>
           </section>
+
+          <section style={styles.assistantDockCard} aria-label="AI asistan yuvası">
+            <div ref={assistantDockRef} style={styles.assistantDockSlot}>
+              <span style={styles.assistantDockHalo} />
+              <span style={styles.assistantDockBadge}>AI</span>
+            </div>
+          </section>
         </aside>
       </div>
 
@@ -1256,6 +1332,7 @@ export default function DashboardPage() {
                 right: "auto",
                 bottom: "auto",
               } : null),
+              opacity: assistantPosition ? 1 : 0,
             }}
           >
             <PopoverTrigger asChild>
@@ -1563,27 +1640,29 @@ export default function DashboardPage() {
 
 const styles: Record<string, React.CSSProperties> = {
   main: {
-    height: "100%",
+    height: "100dvh",
     minHeight: 0,
     overflow: "auto",
-    padding: "12px 20px 22px",
+    padding: "12px 20px",
     background: "linear-gradient(135deg,#f8fbff 0%,#f3f7ff 100%)",
     fontFamily: "'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
     color: "#0f1b3d",
     boxSizing: "border-box",
   },
   dashboardGrid: {
-    minHeight: "100%",
+    height: "100%",
+    minHeight: 0,
     display: "grid",
     gridTemplateColumns: "minmax(760px, 1fr) 300px",
     gap: 16,
-    alignItems: "start",
+    alignItems: "stretch",
   },
   leftColumn: {
     display: "flex",
     flexDirection: "column",
     gap: 14,
     minWidth: 0,
+    height: "100%",
     minHeight: 0,
   },
   errorStack: {
@@ -1592,9 +1671,11 @@ const styles: Record<string, React.CSSProperties> = {
   },
   rightColumn: {
     display: "grid",
+    gridTemplateRows: "min-content min-content min-content minmax(128px, 1fr)",
     gridAutoRows: "min-content",
     alignContent: "stretch",
     gap: 14,
+    height: "100%",
     minHeight: 0,
     overflow: "visible",
   },
@@ -1676,11 +1757,15 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 700,
   },
   metricGrid: {
+    flex: "0.55 1 0",
+    minHeight: 94,
     display: "grid",
     gridTemplateColumns: "repeat(5, minmax(150px, 1fr))",
     gap: 12,
+    alignItems: "stretch",
   },
   planCard: {
+    flex: "2.65 1 0",
     minHeight: 0,
     display: "flex",
     flexDirection: "column",
@@ -1879,11 +1964,12 @@ const styles: Record<string, React.CSSProperties> = {
     transform: "translateX(2px)",
   },
   scheduleWrap: {
-    flex: "0 0 auto",
+    flex: "1 1 auto",
     minHeight: 0,
     overflow: "auto",
   },
   scheduleGrid: {
+    height: "100%",
     minHeight: 330,
     width: "100%",
     minWidth: 0,
@@ -2055,6 +2141,51 @@ const styles: Record<string, React.CSSProperties> = {
     display: "grid",
     justifyItems: "end",
     pointerEvents: "auto",
+    transition: "opacity 180ms ease",
+  },
+  assistantDockCard: {
+    minHeight: 128,
+    display: "grid",
+    placeItems: "center",
+    borderRadius: 12,
+    border: "1px dashed rgba(99, 102, 241, 0.34)",
+    background: "linear-gradient(135deg, rgba(238,242,255,0.8), rgba(255,255,255,0.56))",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.85), 0 12px 28px rgba(79,70,229,0.06)",
+    overflow: "hidden",
+    position: "relative",
+  },
+  assistantDockSlot: {
+    position: "relative",
+    width: 108,
+    height: 108,
+    display: "grid",
+    placeItems: "center",
+    borderRadius: 28,
+    background: "radial-gradient(circle at 50% 40%, rgba(255,255,255,0.92) 0%, rgba(224,231,255,0.62) 55%, rgba(129,140,248,0.2) 100%)",
+    boxShadow: "inset 0 0 0 12px rgba(255,255,255,0.48), 0 18px 34px rgba(79,70,229,0.1)",
+  },
+  assistantDockHalo: {
+    width: 74,
+    height: 74,
+    borderRadius: "50%",
+    border: "1px solid rgba(99, 102, 241, 0.24)",
+    background: "rgba(255,255,255,0.38)",
+  },
+  assistantDockBadge: {
+    position: "absolute",
+    right: 20,
+    bottom: 14,
+    minWidth: 30,
+    height: 22,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 999,
+    background: "#ffffff",
+    color: "#4f46e5",
+    fontSize: 11,
+    fontWeight: 900,
+    boxShadow: "0 8px 18px rgba(79,70,229,0.14)",
   },
   assistantFloatingButton: {
     position: "relative",
@@ -2301,10 +2432,11 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 12,
   },
   summaryMetric: {
+    height: "100%",
+    minHeight: 84,
     display: "flex",
     alignItems: "center",
     gap: 14,
-    minHeight: 72,
     borderRadius: 9,
     border: "1px solid #e3eaf4",
     background: "#ffffff",
@@ -2423,12 +2555,16 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 600,
   },
   bottomInsights: {
+    flex: "1.1 1 0",
     display: "grid",
     gridTemplateColumns: "1fr 1.3fr 1.3fr",
     gap: 14,
+    minHeight: 210,
+    alignItems: "stretch",
   },
   chartCard: {
-    minHeight: 190,
+    minHeight: 0,
+    height: "100%",
     borderRadius: 12,
     border: "1px solid #dfe7f4",
     background: "#ffffff",
