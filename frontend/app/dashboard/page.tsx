@@ -1328,7 +1328,28 @@ export default function DashboardPage() {
             >
               <span style={styles.assistantDockHalo} />
               <span style={styles.assistantDockCore} />
-              <span style={styles.assistantDockBadge}>AI</span>
+            </div>
+            <div style={styles.assistantDockContent}>
+              <div style={styles.assistantDockTitleRow}>
+                <strong>AI Asistan</strong>
+                <Sparkles size={15} />
+              </div>
+              <span style={styles.assistantDockStatus}>
+                <i style={styles.assistantDockStatusDot} />
+                Çevrimiçi
+              </span>
+              <p style={styles.assistantDockCopy}>Vardiya yönetimi konusunda size yardımcı olabilirim.</p>
+              <button
+                type="button"
+                style={styles.assistantDockButton}
+                onClick={() => {
+                  animateAssistantToDock();
+                  window.setTimeout(() => setIsAssistantOpen(true), 180);
+                }}
+              >
+                Asistanı Aç
+                <ChevronRight size={15} />
+              </button>
             </div>
           </section>
         </aside>
@@ -2164,15 +2185,18 @@ const styles: Record<string, React.CSSProperties> = {
     transition: "opacity 180ms ease",
   },
   assistantDockCard: {
-    minHeight: 128,
+    minHeight: 132,
     display: "grid",
-    placeItems: "center",
+    gridTemplateColumns: "86px minmax(0, 1fr)",
+    alignItems: "center",
+    gap: 12,
     borderRadius: 12,
     border: "1px solid rgba(218, 226, 247, 0.95)",
-    background: "linear-gradient(135deg, rgba(255,255,255,0.94), rgba(244,247,255,0.72))",
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.92), 0 12px 28px rgba(79,70,229,0.055)",
+    background: "linear-gradient(135deg, rgba(255,255,255,0.98), rgba(247,249,255,0.86))",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.94), 0 16px 34px rgba(79,70,229,0.08)",
     overflow: "hidden",
     position: "relative",
+    padding: "14px 15px 14px 12px",
     transition: "background 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease",
   },
   assistantDockCardActive: {
@@ -2182,26 +2206,26 @@ const styles: Record<string, React.CSSProperties> = {
   },
   assistantDockSlot: {
     position: "relative",
-    width: 96,
-    height: 96,
+    width: 82,
+    height: 82,
     display: "grid",
     placeItems: "center",
-    borderRadius: 18,
-    border: "1px dashed rgba(163, 177, 218, 0.72)",
-    background: "linear-gradient(180deg, rgba(255,255,255,0.78), rgba(246,248,255,0.82))",
-    boxShadow: "inset 0 0 0 8px rgba(255,255,255,0.48), 0 14px 28px rgba(79,70,229,0.08)",
+    borderRadius: 22,
+    border: "1px solid rgba(226, 232, 255, 0.82)",
+    background: "radial-gradient(circle at 42% 32%, rgba(255,255,255,0.92), rgba(238,242,255,0.74) 55%, rgba(99,102,241,0.16))",
+    boxShadow: "inset 0 0 0 8px rgba(255,255,255,0.46), 0 16px 32px rgba(79,70,229,0.11)",
     transition: "width 220ms ease, height 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease",
   },
   assistantDockSlotActive: {
-    width: 112,
-    height: 112,
-    border: "1px dashed rgba(99, 102, 241, 0.56)",
-    boxShadow: "inset 0 0 0 10px rgba(255,255,255,0.58), 0 20px 42px rgba(79,70,229,0.18)",
+    width: 90,
+    height: 90,
+    border: "1px solid rgba(99, 102, 241, 0.46)",
+    boxShadow: "inset 0 0 0 9px rgba(255,255,255,0.56), 0 22px 46px rgba(79,70,229,0.2)",
     transform: "scale(1.02)",
   },
   assistantDockHalo: {
-    width: 60,
-    height: 60,
+    width: 54,
+    height: 54,
     borderRadius: "50%",
     border: "1px solid rgba(99, 102, 241, 0.18)",
     background: "radial-gradient(circle at 50% 45%, rgba(255,255,255,0.9), rgba(224,231,255,0.52) 64%, rgba(129,140,248,0.14))",
@@ -2214,21 +2238,57 @@ const styles: Record<string, React.CSSProperties> = {
     background: "linear-gradient(180deg, rgba(148,163,184,0.36), rgba(148,163,184,0.16))",
     boxShadow: "0 8px 18px rgba(79,70,229,0.08)",
   },
-  assistantDockBadge: {
-    position: "absolute",
-    right: 16,
-    bottom: 12,
-    minWidth: 30,
-    height: 22,
+  assistantDockContent: {
+    minWidth: 0,
+    display: "grid",
+    gap: 5,
+  },
+  assistantDockTitleRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    color: "#0f1b3d",
+    fontSize: 14,
+    fontWeight: 900,
+  },
+  assistantDockStatus: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 6,
+    color: "#52617d",
+    fontSize: 11,
+    fontWeight: 700,
+  },
+  assistantDockStatusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: "50%",
+    background: "#35b66a",
+    boxShadow: "0 0 0 4px rgba(53, 182, 106, 0.12)",
+  },
+  assistantDockCopy: {
+    margin: "2px 0 3px",
+    color: "#40506d",
+    fontSize: 11,
+    lineHeight: 1.32,
+    fontWeight: 650,
+  },
+  assistantDockButton: {
+    width: "100%",
+    height: 34,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 999,
-    background: "#ffffff",
-    color: "#4f46e5",
-    fontSize: 11,
-    fontWeight: 900,
-    boxShadow: "0 8px 18px rgba(79,70,229,0.14)",
+    gap: 8,
+    border: "none",
+    borderRadius: 8,
+    background: "linear-gradient(135deg, #4f46e5, #3157e8)",
+    color: "#ffffff",
+    fontSize: 12,
+    fontWeight: 850,
+    cursor: "pointer",
+    boxShadow: "0 12px 22px rgba(49,87,232,0.24)",
+    transition: "transform 160ms ease, box-shadow 160ms ease, filter 160ms ease",
   },
   assistantFloatingButton: {
     position: "relative",
