@@ -262,6 +262,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           minWidth: 0,
           minHeight: 0,
           overflow: "hidden",
+          ...(isDashboard
+            ? {
+                height: "calc(100vh - 24px)",
+                margin: "12px 12px 12px 0",
+              }
+            : {}),
         }}
       >
         {shouldShowTopbar && pageInfo && (

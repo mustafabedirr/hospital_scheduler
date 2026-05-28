@@ -839,7 +839,7 @@ export default function DashboardPage() {
       <style jsx global>{`
         .dashboard-main-responsive {
           width: 100%;
-          height: 100dvh;
+          height: 100%;
         }
 
         .dashboard-grid-responsive {
@@ -1640,7 +1640,7 @@ export default function DashboardPage() {
 
 const styles: Record<string, React.CSSProperties> = {
   main: {
-    height: "100dvh",
+    height: "100%",
     minHeight: 0,
     overflow: "auto",
     padding: "12px 20px",
