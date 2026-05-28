@@ -27,6 +27,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
+const ASSISTANT_DOCK_SNAP_RADIUS = 300;
+
 type DashboardSummary = {
   activeStaff: number;
   todaysAssignments: number;
@@ -300,6 +302,7 @@ export default function DashboardPage() {
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [assistantPosition, setAssistantPosition] = useState<{ x: number; y: number } | null>(null);
   const [isAssistantDragging, setIsAssistantDragging] = useState(false);
+  const [isAssistantDockArmed, setIsAssistantDockArmed] = useState(false);
   const [assistantTilt, setAssistantTilt] = useState(0);
   const assistantDragRef = useRef<{
     totalX: number;
@@ -714,6 +717,7 @@ export default function DashboardPage() {
       moved: false,
     };
     setIsAssistantDragging(true);
+    setIsAssistantDockArmed(false);
     setAssistantTilt(0);
   }, [cancelAssistantMomentum, clampAssistantPosition]);
 
@@ -741,8 +745,10 @@ export default function DashboardPage() {
     const next = clampAssistantPosition(previous.x + data.deltaX, previous.y + data.deltaY);
     assistantPositionRef.current = next;
     setAssistantPosition(next);
+    const dock = getAssistantDockPosition();
+    setIsAssistantDockArmed(Math.hypot(next.x - dock.x, next.y - dock.y) <= ASSISTANT_DOCK_SNAP_RADIUS);
     setAssistantTilt(Math.max(-9, Math.min(9, drag.velocityX * 10)));
-  }, [clampAssistantPosition]);
+  }, [clampAssistantPosition, getAssistantDockPosition]);
 
   const handleAssistantDragStop = useCallback(() => {
     const drag = assistantDragRef.current;
@@ -751,13 +757,14 @@ export default function DashboardPage() {
     assistantClickSuppressedRef.current = drag.moved;
     assistantDragRef.current = null;
     setIsAssistantDragging(false);
+    setIsAssistantDockArmed(false);
 
     if (drag.moved) {
       const current = assistantPositionRef.current ?? getAssistantDockPosition();
       const dock = getAssistantDockPosition();
       const distanceToDock = Math.hypot(current.x - dock.x, current.y - dock.y);
 
-      if (distanceToDock <= 150) {
+      if (distanceToDock <= ASSISTANT_DOCK_SNAP_RADIUS) {
         animateAssistantToDock();
       } else {
         startAssistantMomentum(drag.velocityX, drag.velocityY);
@@ -1305,9 +1312,22 @@ export default function DashboardPage() {
             <button type="button" style={styles.allUpdatesButton} onClick={() => setActiveModal("updates")}>Tüm Güncellemeleri Gör</button>
           </section>
 
-          <section style={styles.assistantDockCard} aria-label="AI asistan yuvası">
-            <div ref={assistantDockRef} style={styles.assistantDockSlot}>
+          <section
+            style={{
+              ...styles.assistantDockCard,
+              ...(isAssistantDockArmed ? styles.assistantDockCardActive : null),
+            }}
+            aria-label="AI asistan yuvası"
+          >
+            <div
+              ref={assistantDockRef}
+              style={{
+                ...styles.assistantDockSlot,
+                ...(isAssistantDockArmed ? styles.assistantDockSlotActive : null),
+              }}
+            >
               <span style={styles.assistantDockHalo} />
+              <span style={styles.assistantDockCore} />
               <span style={styles.assistantDockBadge}>AI</span>
             </div>
           </section>
@@ -2148,33 +2168,56 @@ const styles: Record<string, React.CSSProperties> = {
     display: "grid",
     placeItems: "center",
     borderRadius: 12,
-    border: "1px dashed rgba(99, 102, 241, 0.34)",
-    background: "linear-gradient(135deg, rgba(238,242,255,0.8), rgba(255,255,255,0.56))",
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.85), 0 12px 28px rgba(79,70,229,0.06)",
+    border: "1px solid rgba(218, 226, 247, 0.95)",
+    background: "linear-gradient(135deg, rgba(255,255,255,0.94), rgba(244,247,255,0.72))",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.92), 0 12px 28px rgba(79,70,229,0.055)",
     overflow: "hidden",
     position: "relative",
+    transition: "background 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease",
+  },
+  assistantDockCardActive: {
+    border: "1px solid rgba(99, 102, 241, 0.38)",
+    background: "linear-gradient(135deg, rgba(255,255,255,0.98), rgba(238,242,255,0.92))",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.96), 0 18px 38px rgba(79,70,229,0.13)",
   },
   assistantDockSlot: {
     position: "relative",
-    width: 108,
-    height: 108,
+    width: 96,
+    height: 96,
     display: "grid",
     placeItems: "center",
-    borderRadius: 28,
-    background: "radial-gradient(circle at 50% 40%, rgba(255,255,255,0.92) 0%, rgba(224,231,255,0.62) 55%, rgba(129,140,248,0.2) 100%)",
-    boxShadow: "inset 0 0 0 12px rgba(255,255,255,0.48), 0 18px 34px rgba(79,70,229,0.1)",
+    borderRadius: 18,
+    border: "1px dashed rgba(163, 177, 218, 0.72)",
+    background: "linear-gradient(180deg, rgba(255,255,255,0.78), rgba(246,248,255,0.82))",
+    boxShadow: "inset 0 0 0 8px rgba(255,255,255,0.48), 0 14px 28px rgba(79,70,229,0.08)",
+    transition: "width 220ms ease, height 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease",
+  },
+  assistantDockSlotActive: {
+    width: 112,
+    height: 112,
+    border: "1px dashed rgba(99, 102, 241, 0.56)",
+    boxShadow: "inset 0 0 0 10px rgba(255,255,255,0.58), 0 20px 42px rgba(79,70,229,0.18)",
+    transform: "scale(1.02)",
   },
   assistantDockHalo: {
-    width: 74,
-    height: 74,
+    width: 60,
+    height: 60,
     borderRadius: "50%",
-    border: "1px solid rgba(99, 102, 241, 0.24)",
-    background: "rgba(255,255,255,0.38)",
+    border: "1px solid rgba(99, 102, 241, 0.18)",
+    background: "radial-gradient(circle at 50% 45%, rgba(255,255,255,0.9), rgba(224,231,255,0.52) 64%, rgba(129,140,248,0.14))",
+  },
+  assistantDockCore: {
+    position: "absolute",
+    width: 28,
+    height: 20,
+    borderRadius: "12px 12px 8px 8px",
+    background: "linear-gradient(180deg, rgba(148,163,184,0.36), rgba(148,163,184,0.16))",
+    boxShadow: "0 8px 18px rgba(79,70,229,0.08)",
   },
   assistantDockBadge: {
     position: "absolute",
-    right: 20,
-    bottom: 14,
+    right: 16,
+    bottom: 12,
     minWidth: 30,
     height: 22,
     display: "inline-flex",
