@@ -986,7 +986,7 @@ function DepartmentTabContent({
             const tone = getShiftTone(shiftType);
             const weeklyTotal = weekdays.reduce((total, day) => total + (matrix[shiftType.id]?.[day.key] ?? 0), 0);
             return (
-              <article key={shiftType.id} style={{ ...styles.shiftDistributionCard, borderLeftColor: shiftType.color }}>
+              <article key={shiftType.id} style={{ ...styles.shiftDistributionCard, borderLeft: `4px solid ${shiftType.color}` }}>
                 <div style={styles.shiftDistributionHeader}>
                   <span style={{ ...styles.shiftDotLarge, background: shiftType.color }} />
                   <div>
@@ -994,7 +994,7 @@ function DepartmentTabContent({
                     <p>{formatTimeRange(shiftType)}</p>
                   </div>
                 </div>
-                <span style={{ ...styles.kindBadge, background: tone.bg, color: tone.text, borderColor: tone.border }}>
+                <span style={{ ...styles.kindBadge, background: tone.bg, color: tone.text, border: `1px solid ${tone.border}` }}>
                   {getShiftKind(shiftType)}
                 </span>
                 <em>{weeklyTotal} haftalık ihtiyaç</em>
@@ -1022,7 +1022,7 @@ function DepartmentTabContent({
                   <strong>{shiftType.name}</strong>
                   <span>{formatTimeRange(shiftType)}</span>
                 </div>
-                <span style={{ ...styles.kindBadge, background: tone.bg, color: tone.text, borderColor: tone.border }}>
+                <span style={{ ...styles.kindBadge, background: tone.bg, color: tone.text, border: `1px solid ${tone.border}` }}>
                   {getShiftKind(shiftType)}
                 </span>
                 <input
@@ -2062,7 +2062,9 @@ const styles: Record<string, React.CSSProperties> = {
   },
   shiftDistributionCard: {
     minHeight: 132,
-    border: "1px solid #e5ebf5",
+    borderTop: "1px solid #e5ebf5",
+    borderRight: "1px solid #e5ebf5",
+    borderBottom: "1px solid #e5ebf5",
     borderLeft: "4px solid #4f46e5",
     borderRadius: 16,
     padding: 15,
@@ -2085,7 +2087,7 @@ const styles: Record<string, React.CSSProperties> = {
   kindBadge: {
     display: "inline-flex",
     alignSelf: "flex-start",
-    border: "1px solid",
+    border: "1px solid transparent",
     borderRadius: 999,
     padding: "5px 10px",
     fontSize: 12,
