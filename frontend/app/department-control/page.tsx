@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   BarChart3,
@@ -695,7 +695,7 @@ function DepartmentTabContent({
   const [isWeekDropdownOpen, setIsWeekDropdownOpen] = useState(false);
   const [isTemplateDropdownOpen, setIsTemplateDropdownOpen] = useState(false);
   const [selectedWeek, setSelectedWeek] = useState("5 - 11 Mayıs 2026");
-  const [selectedTemplate, setSelectedTemplate] = useState("Seçiniz");
+  const [selectedTemplate, setSelectedTemplate] = useState("Yaz Dönemi Şablonu");
 
   const weeks = ["5 - 11 Mayıs 2026", "12 - 18 Mayıs 2026", "19 - 25 Mayıs 2026", "26 Mayıs - 1 Haziran 2026"];
   const templates = ["Yaz Dönemi Şablonu", "Ramazan Şablonu", "Standart Kış Şablonu"];
@@ -788,6 +788,7 @@ function DepartmentTabContent({
           </div>
           <div style={styles.requirementActions}>
             <button type="button" className="interactive-element" style={styles.templateButton} onClick={() => alert("Şablon başarıyla kaydedildi")}>
+              <Save size={16} />
               Şablonu Kaydet
             </button>
             <button type="button" className="primary-btn" style={styles.saveButton} onClick={() => void saveRequirements()} disabled={saving}>
@@ -837,27 +838,34 @@ function DepartmentTabContent({
           </div>
 
           {planView === "Haftalık" ? (
-            <div style={styles.weekCardsGrid}>
-              {weekdays.map((day, index) => {
-                const dayTotal = requirementRows.reduce((total, shiftType) => total + (matrix[shiftType.id]?.[day.key] ?? 0), 0);
-                return (
-                  <article key={day.key} style={styles.dayNeedCard}>
-                    <div style={styles.dayNeedHeader}>
-                      <strong style={styles.dayNeedHeaderDay}>{day.label}</strong>
-                      <span style={styles.dayNeedHeaderDate}>{index + 5} Mayıs</span>
-                    </div>
-                    <div style={styles.dayNeedRows}>
-                      {requirementRows.map((shiftType) => {
-                        const tone = getShiftTone(shiftType);
-                        const value = matrix[shiftType.id]?.[day.key] ?? 0;
+            <>
+              <div
+                style={{
+                  ...styles.weeklyNeedMatrix,
+                  gridTemplateRows: `78px repeat(${requirementRows.length}, minmax(72px, 1fr)) 70px`,
+                }}
+              >
+                <div style={styles.weeklyNeedCorner} />
+                {weekdays.map((day, index) => (
+                  <div key={day.key} style={styles.weeklyNeedDayHeader}>
+                    <strong>{day.label}</strong>
+                    <span>{index + 5} Mayıs</span>
+                  </div>
+                ))}
 
+                {requirementRows.map((shiftType) => {
+                  const tone = getShiftTone(shiftType);
+                  return (
+                    <Fragment key={shiftType.id}>
+                      <div style={styles.weeklyNeedRowLabel}>
+                        <span style={{ ...styles.shiftDot, background: shiftType.color || tone.text }} />
+                        <strong>{shiftType.name}</strong>
+                      </div>
+                      {weekdays.map((day) => {
+                        const value = matrix[shiftType.id]?.[day.key] ?? 0;
                         return (
-                          <div key={`${shiftType.id}-${day.key}`} className="need-stepper-row" style={styles.needStepperRow}>
-                            <span style={styles.needStepperLabel}>
-                              <span style={{ ...styles.shiftDot, background: shiftType.color || tone.text }} />
-                              {shiftType.name}
-                            </span>
-                            <div style={styles.needStepperControl}>
+                          <div key={`${shiftType.id}-${day.key}`} style={styles.weeklyNeedCell}>
+                            <div className="need-stepper-row" style={styles.needStepperRow}>
                               <button
                                 type="button"
                                 className="need-stepper-button"
@@ -867,11 +875,11 @@ function DepartmentTabContent({
                               >
                                 −
                               </button>
-                            <input
-                              className="need-stepper-input"
-                              type="number"
-                              min={0}
-                              style={styles.needStepperInput}
+                              <input
+                                className="need-stepper-input"
+                                type="number"
+                                min={0}
+                                style={styles.needStepperInput}
                                 value={value}
                                 onChange={(event) => updateNeed(shiftType.id, day.key, Number(event.target.value))}
                                 aria-label={`${shiftType.name} ${day.label} ihtiyacı`}
@@ -889,15 +897,32 @@ function DepartmentTabContent({
                           </div>
                         );
                       })}
+                    </Fragment>
+                  );
+                })}
+
+                <div style={styles.weeklyNeedTotalLabel}>Toplam</div>
+                {weekdays.map((day) => {
+                  const dayTotal = requirementRows.reduce((total, shiftType) => total + (matrix[shiftType.id]?.[day.key] ?? 0), 0);
+                  return (
+                    <div key={`${day.key}-total`} style={styles.weeklyNeedTotalCell}>
+                      <strong>{dayTotal}</strong>
                     </div>
-                    <div style={styles.dayTotalBox}>
-                      <span style={styles.dayTotalLabel}>Toplam</span>
-                      <strong style={styles.dayTotalValue}>{dayTotal}</strong>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+              <footer style={styles.weeklyNeedFooter}>
+                <span style={styles.weeklyNeedInfo}>
+                  <Info size={15} />
+                  Toplam ihtiyaç sayıları, aktif vardiya ihtiyaçlarınızın gün bazlı toplamını göstermektedir.
+                </span>
+                <span style={styles.weeklyNeedSaveMeta}>Son kaydetme: 12 Mayıs 2026 14:32</span>
+                <span style={styles.weeklyNeedSaved}>
+                  Kaydedildi
+                  <Check size={14} />
+                </span>
+              </footer>
+            </>
           ) : planView === "Tablo" ? (
             <div style={styles.matrixWrap}>
               <table style={styles.matrixTable}>
@@ -1560,11 +1585,11 @@ const styles: Record<string, React.CSSProperties> = {
     border: "1px solid #dfe7f4",
     borderRadius: 16,
     background: "rgba(255,255,255,.96)",
-    padding: 12,
+    padding: "16px 18px",
     display: "grid",
-    gridTemplateColumns: "322px 260px 250px 1fr",
+    gridTemplateColumns: "minmax(260px, 1.05fr) minmax(190px, 0.72fr) minmax(220px, 0.78fr) minmax(280px, 1.15fr)",
     alignItems: "end",
-    gap: 12,
+    gap: 18,
     boxShadow: "0 14px 32px rgba(23,37,84,.05)",
     flexShrink: 0,
   },
@@ -1674,25 +1699,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     justifyContent: "flex-end",
     gap: 10,
-    flexWrap: "wrap",
     width: "100%",
-  },
-  saveButton: {
-    height: 40,
-    border: 0,
-    borderRadius: 11,
-    background: "#3157e8",
-    color: "#fff",
-    fontSize: 13,
-    fontWeight: 800,
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 8,
-    padding: "0 10px",
-    cursor: "pointer",
-    whiteSpace: "nowrap",
-    flex: 1,
-    maxWidth: "100%",
   },
   templateButton: {
     height: 40,
@@ -1702,17 +1709,20 @@ const styles: Record<string, React.CSSProperties> = {
     color: "#3157e8",
     fontSize: 13,
     fontWeight: 800,
-    padding: "0 10px",
+    padding: "0 16px",
     cursor: "pointer",
     whiteSpace: "nowrap",
-    flex: 1,
-    maxWidth: "40.5%",
+    minWidth: 160,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
   },
   weeklyPlanCard: {
     border: "1px solid #dfe7f4",
     borderRadius: 18,
     background: "#fff",
-    padding: "10px 10px 10px",
+    padding: "18px 20px 14px",
     boxShadow: "0 14px 32px rgba(23,37,84,.05)",
     flex: 1,
     minHeight: 0,
@@ -1724,8 +1734,7 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "space-between",
     gap: 16,
-    marginBottom: 8,
-    padding: "0 4px",
+    marginBottom: 14,
   },
   weeklyPlanTitle: {
     margin: 0,
@@ -1745,7 +1754,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   viewToggleGroup: {
     display: "flex",
-    gap: 8,
+    gap: 6,
     border: "1px solid #dfe7f4",
     borderRadius: 12,
     padding: 4,
@@ -1778,6 +1787,101 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     gap: 7,
     cursor: "pointer",
+  },
+  weeklyNeedMatrix: {
+    display: "grid",
+    gridTemplateColumns: "112px repeat(7, minmax(108px, 1fr))",
+    gridTemplateRows: "78px repeat(4, minmax(72px, 1fr)) 70px",
+    border: "1px solid #e5ebf5",
+    borderRadius: 14,
+    overflow: "hidden",
+    background: "#eef3fb",
+    gap: 1,
+    flex: 1,
+    minHeight: 0,
+  },
+  weeklyNeedCorner: {
+    background: "#ffffff",
+  },
+  weeklyNeedDayHeader: {
+    display: "grid",
+    placeItems: "center",
+    alignContent: "center",
+    gap: 7,
+    background: "#ffffff",
+    color: "#0f1b3d",
+    textAlign: "center",
+    fontSize: 13,
+    fontWeight: 800,
+  },
+  weeklyNeedRowLabel: {
+    minWidth: 0,
+    display: "flex",
+    alignItems: "center",
+    gap: 9,
+    background: "#ffffff",
+    color: "#172044",
+    padding: "0 14px",
+    fontSize: 13,
+    fontWeight: 800,
+  },
+  weeklyNeedCell: {
+    display: "grid",
+    placeItems: "center",
+    background: "#ffffff",
+    padding: 10,
+  },
+  weeklyNeedTotalLabel: {
+    display: "grid",
+    placeItems: "center",
+    background: "#f1f0ff",
+    color: "#3157e8",
+    fontSize: 13,
+    fontWeight: 900,
+  },
+  weeklyNeedTotalCell: {
+    display: "grid",
+    placeItems: "center",
+    background: "#f1f0ff",
+    color: "#3157e8",
+    fontSize: 20,
+    fontWeight: 900,
+  },
+  weeklyNeedFooter: {
+    minHeight: 48,
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) auto auto",
+    alignItems: "center",
+    gap: 16,
+    border: "1px solid #e5ebf5",
+    borderTop: "none",
+    borderRadius: "0 0 12px 12px",
+    padding: "0 14px",
+    color: "#66748e",
+    fontSize: 12,
+    fontWeight: 650,
+  },
+  weeklyNeedInfo: {
+    minWidth: 0,
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 8,
+  },
+  weeklyNeedSaveMeta: {
+    whiteSpace: "nowrap",
+  },
+  weeklyNeedSaved: {
+    height: 30,
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 7,
+    borderRadius: 999,
+    background: "#dcfce7",
+    color: "#16a34a",
+    padding: "0 12px",
+    fontSize: 12,
+    fontWeight: 900,
+    whiteSpace: "nowrap",
   },
   weekCardsGrid: {
     display: "flex",
@@ -1824,14 +1928,15 @@ const styles: Record<string, React.CSSProperties> = {
     minHeight: 0,
   },
   needStepperRow: {
-    height: 38,
+    width: "min(102px, 100%)",
+    height: 40,
     border: "1px solid #e2e8f0",
     borderRadius: 8,
     background: "#fff",
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: "0 10px",
+    padding: "0 9px",
   },
   needStepperLabel: {
     minWidth: 0,
@@ -1852,8 +1957,8 @@ const styles: Record<string, React.CSSProperties> = {
     flexShrink: 0,
   },
   needStepperButton: {
-    width: 20,
-    height: 20,
+    width: 22,
+    height: 22,
     border: "1px solid transparent",
     borderRadius: 999,
     background: "transparent",
@@ -1868,13 +1973,13 @@ const styles: Record<string, React.CSSProperties> = {
     padding: 0,
   },
   needStepperInput: {
-    width: 20,
+    width: 26,
     border: 0,
     background: "transparent",
     color: "#0f172a",
     textAlign: "center",
-    fontSize: 13,
-    fontWeight: 700,
+    fontSize: 15,
+    fontWeight: 900,
     outline: "none",
     padding: 0,
   },
@@ -2051,9 +2156,11 @@ const styles: Record<string, React.CSSProperties> = {
     display: "inline-flex",
     alignItems: "center",
     gap: 8,
-    padding: "0 10px",
+    padding: "0 16px",
     cursor: "pointer",
     whiteSpace: "nowrap",
+    minWidth: 170,
+    boxShadow: "0 14px 28px rgba(49,87,232,.22)",
   },
   shiftCards: {
     display: "grid",
