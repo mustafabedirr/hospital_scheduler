@@ -315,6 +315,8 @@ export default function DashboardPage() {
     moved: boolean;
   } | null>(null);
   const assistantClickSuppressedRef = useRef(false);
+  const assistantDockCaptureRef = useRef(false);
+  const assistantDockFieldEscapedRef = useRef(false);
   const assistantMomentumRef = useRef<number | null>(null);
   const dashboardMainRef = useRef<HTMLElement | null>(null);
   const assistantNodeRef = useRef<HTMLDivElement>(null);
@@ -674,17 +676,23 @@ export default function DashboardPage() {
       velocityX *= Math.pow(0.91, elapsed / 16);
       velocityY *= Math.pow(0.91, elapsed / 16);
 
-      setAssistantPosition((current) => {
-        const fallback = clampAssistantPosition(window.innerWidth - 116, window.innerHeight - 116);
-        const previous = current ?? fallback;
-        const next = clampAssistantPosition(previous.x + velocityX * elapsed, previous.y + velocityY * elapsed);
+      const fallback = clampAssistantPosition(window.innerWidth - 116, window.innerHeight - 116);
+      const previous = assistantPositionRef.current ?? fallback;
+      const next = clampAssistantPosition(previous.x + velocityX * elapsed, previous.y + velocityY * elapsed);
 
-        if (next.x === previous.x) velocityX = 0;
-        if (next.y === previous.y) velocityY = 0;
+      if (next.x === previous.x) velocityX = 0;
+      if (next.y === previous.y) velocityY = 0;
 
-        assistantPositionRef.current = next;
-        return next;
-      });
+      assistantPositionRef.current = next;
+      setAssistantPosition(next);
+
+      const dock = getAssistantDockPosition();
+      if (Math.hypot(next.x - dock.x, next.y - dock.y) <= ASSISTANT_DOCK_SNAP_RADIUS) {
+        assistantMomentumRef.current = null;
+        animateAssistantToDock();
+        return;
+      }
+
       setAssistantTilt(Math.max(-8, Math.min(8, velocityX * 8)));
 
       if (Math.abs(velocityX) + Math.abs(velocityY) < 0.045) {
@@ -697,13 +705,16 @@ export default function DashboardPage() {
     };
 
     assistantMomentumRef.current = window.requestAnimationFrame(moveWithMomentum);
-  }, [cancelAssistantMomentum, clampAssistantPosition]);
+  }, [animateAssistantToDock, cancelAssistantMomentum, clampAssistantPosition, getAssistantDockPosition]);
 
   const handleAssistantDragStart = useCallback((_event: DraggableEvent, data: DraggableData) => {
     cancelAssistantMomentum();
+    assistantDockCaptureRef.current = false;
     const rect = assistantNodeRef.current?.getBoundingClientRect();
     const now = performance.now();
     const initialPosition = assistantPositionRef.current ?? (rect ? { x: rect.left, y: rect.top } : clampAssistantPosition(data.x, data.y));
+    const dock = getAssistantDockPosition();
+    assistantDockFieldEscapedRef.current = Math.hypot(initialPosition.x - dock.x, initialPosition.y - dock.y) > ASSISTANT_DOCK_SNAP_RADIUS;
     assistantPositionRef.current = initialPosition;
     setAssistantPosition(initialPosition);
     assistantDragRef.current = {
@@ -719,7 +730,7 @@ export default function DashboardPage() {
     setIsAssistantDragging(true);
     setIsAssistantDockArmed(false);
     setAssistantTilt(0);
-  }, [cancelAssistantMomentum, clampAssistantPosition]);
+  }, [cancelAssistantMomentum, clampAssistantPosition, getAssistantDockPosition]);
 
   const handleAssistantDrag = useCallback((_event: DraggableEvent, data: DraggableData) => {
     const drag = assistantDragRef.current;
@@ -746,13 +757,34 @@ export default function DashboardPage() {
     assistantPositionRef.current = next;
     setAssistantPosition(next);
     const dock = getAssistantDockPosition();
-    setIsAssistantDockArmed(Math.hypot(next.x - dock.x, next.y - dock.y) <= ASSISTANT_DOCK_SNAP_RADIUS);
+    const isInsideDockField = Math.hypot(next.x - dock.x, next.y - dock.y) <= ASSISTANT_DOCK_SNAP_RADIUS;
+    if (!isInsideDockField) {
+      assistantDockFieldEscapedRef.current = true;
+    }
+    setIsAssistantDockArmed(isInsideDockField);
+    if (isInsideDockField && assistantDockFieldEscapedRef.current) {
+      assistantDockCaptureRef.current = true;
+      assistantClickSuppressedRef.current = true;
+      assistantDragRef.current = null;
+      setIsAssistantDragging(false);
+      setIsAssistantDockArmed(false);
+      animateAssistantToDock();
+      return;
+    }
     setAssistantTilt(Math.max(-9, Math.min(9, drag.velocityX * 10)));
-  }, [clampAssistantPosition, getAssistantDockPosition]);
+  }, [animateAssistantToDock, clampAssistantPosition, getAssistantDockPosition]);
 
   const handleAssistantDragStop = useCallback(() => {
     const drag = assistantDragRef.current;
-    if (!drag) return;
+    if (!drag) {
+      if (assistantDockCaptureRef.current) {
+        assistantDockCaptureRef.current = false;
+        window.setTimeout(() => {
+          assistantClickSuppressedRef.current = false;
+        }, 0);
+      }
+      return;
+    }
 
     assistantClickSuppressedRef.current = drag.moved;
     assistantDragRef.current = null;
