@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { DraggableCore, type DraggableData, type DraggableEvent } from "react-draggable";
 import {
@@ -317,6 +317,7 @@ export default function DashboardPage() {
   const assistantClickSuppressedRef = useRef(false);
   const assistantDockCaptureRef = useRef(false);
   const assistantDockFieldEscapedRef = useRef(false);
+  const assistantDockInitializedRef = useRef(false);
   const assistantMomentumRef = useRef<number | null>(null);
   const dashboardMainRef = useRef<HTMLElement | null>(null);
   const assistantNodeRef = useRef<HTMLDivElement>(null);
@@ -598,13 +599,15 @@ export default function DashboardPage() {
     assistantPositionRef.current = assistantPosition;
   }, [assistantPosition]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const target = dashboardMainRef.current;
     if (!target || typeof ResizeObserver === "undefined") return;
 
     const syncAssistantPosition = () => {
       setAssistantPosition((current) => {
-        const next = current ? clampAssistantPosition(current.x, current.y) : getAssistantDockPosition();
+        const shouldUseDock = !assistantDockInitializedRef.current || !current;
+        const next = shouldUseDock ? getAssistantDockPosition() : clampAssistantPosition(current.x, current.y);
+        assistantDockInitializedRef.current = true;
         assistantPositionRef.current = next;
         return next;
       });
