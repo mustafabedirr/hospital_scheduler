@@ -71,6 +71,18 @@ type ScheduleRow = {
 };
 
 type MetricTone = "blue" | "green" | "purple" | "amber";
+type ActiveModal =
+  | "workload"
+  | "distribution"
+  | "report"
+  | "updates"
+  | "metric-staff"
+  | "metric-score"
+  | "metric-hours"
+  | "metric-planned-hours"
+  | "metric-shifts"
+  | "day-shifts"
+  | "score-history";
 
 const weekdayShort = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
 
@@ -84,11 +96,11 @@ const shiftStyles: Record<ShiftKind, { bg: string; text: string }> = {
 };
 
 const assistantQuickActions = [
-  { label: "Vardiya Önerisi", icon: CalendarDays, tone: "text-indigo-600 bg-indigo-50" },
-  { label: "Personel Analizi", icon: UsersRound, tone: "text-blue-600 bg-blue-50" },
-  { label: "Çakışma Kontrolü", icon: Clock3, tone: "text-emerald-600 bg-emerald-50" },
-  { label: "Rapor Oluştur", icon: TrendingUp, tone: "text-orange-600 bg-orange-50" },
-];
+  { label: "Vardiya Önerisi", icon: CalendarDays, tone: "text-indigo-600 bg-indigo-50", modal: "day-shifts" },
+  { label: "Personel Analizi", icon: UsersRound, tone: "text-blue-600 bg-blue-50", modal: "metric-staff" },
+  { label: "Çakışma Kontrolü", icon: Clock3, tone: "text-emerald-600 bg-emerald-50", modal: "score-history" },
+  { label: "Rapor Oluştur", icon: TrendingUp, tone: "text-orange-600 bg-orange-50", modal: "report" },
+] as const;
 
 const assistantPromptRows = [
   "Bu hafta için vardiya önerisi oluştur",
@@ -186,12 +198,14 @@ function SummaryMetric({
   label,
   note,
   tone,
+  onClick,
 }: {
   icon: ReactNode;
   value: string;
   label: string;
   note: string;
   tone: MetricTone;
+  onClick?: () => void;
 }) {
   const palette = {
     blue: { bg: "#eef4ff", color: "#2563eb" },
@@ -201,7 +215,19 @@ function SummaryMetric({
   }[tone];
 
   return (
-    <div style={styles.summaryMetric}>
+    <div
+      style={{ ...styles.summaryMetric, ...(onClick ? styles.clickableMetric : null) }}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={(event) => {
+        if (!onClick) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onClick();
+        }
+      }}
+    >
       <span style={{ ...styles.metricIcon, background: palette.bg, color: palette.color }}>{icon}</span>
       <div>
         <strong style={styles.metricValue}>{value}</strong>
@@ -265,7 +291,7 @@ export default function DashboardPage() {
   const [shiftFilter, setShiftFilter] = useState<ShiftFilter>("Tümü");
   const [departmentFilter, setDepartmentFilter] = useState("Tümü");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [activeModal, setActiveModal] = useState<"workload" | "distribution" | null>(null);
+  const [activeModal, setActiveModal] = useState<ActiveModal | null>(null);
   const [hoveredNav, setHoveredNav] = useState<"prev" | "next" | null>(null);
   const [pressedNav, setPressedNav] = useState<"prev" | "next" | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
@@ -478,6 +504,19 @@ export default function DashboardPage() {
   }, [filteredScheduleRows, visibleDates]);
 
   const maxDayShiftCount = Math.max(...dayShiftCounts, 1);
+  const scoreHistory = useMemo(() => {
+    const current = suitabilityScore || 94;
+    return [Math.max(80, current - 6), Math.max(82, current - 4), Math.max(84, current - 1), current - 3, current, current, current];
+  }, [suitabilityScore]);
+  const scoreChartPoints = useMemo(() => {
+    return scoreHistory.map((score, index) => ({
+      score,
+      x: 28 + index * 58,
+      y: 124 - ((score - 80) / 20) * 86,
+      label: `${19 + index} May`,
+    }));
+  }, [scoreHistory]);
+  const scoreLinePath = scoreChartPoints.map((point) => `${point.x},${point.y}`).join(" ");
   const rowsPerPage = 5;
   const schedulePageCount = Math.max(1, Math.ceil(filteredScheduleRows.length / rowsPerPage));
   const normalizedSchedulePage = Math.min(schedulePage, schedulePageCount);
@@ -682,23 +721,119 @@ export default function DashboardPage() {
   const activeDateCount = visibleDates.length;
   const assistantOpensRight = assistantPosition ? assistantPosition.x < 390 : false;
   const assistantOpensBelow = assistantPosition ? assistantPosition.y < 330 : false;
+  const modalCopy = {
+    workload: {
+      title: "Bireysel Çalışma Grafiği",
+      subtitle: "Seçili hafta ve filtrelere göre personel bazlı çalışma yükü.",
+    },
+    distribution: {
+      title: "Dağılım Analizi",
+      subtitle: "Seçili hafta ve filtrelere göre vardiya dağılımı.",
+    },
+    report: {
+      title: "Plan Raporu",
+      subtitle: "Aktif personel, planlanan saat ve vardiya özetinin hızlı görünümü.",
+    },
+    updates: {
+      title: "Son Güncellemeler",
+      subtitle: "Dashboard verilerinin son yenilenme ve senkronizasyon kayıtları.",
+    },
+    "metric-staff": {
+      title: "Aktif Personel",
+      subtitle: "Bu hafta plan kapsamına giren aktif personel durumu.",
+    },
+    "metric-score": {
+      title: "Uygunluk Skoru",
+      subtitle: "Planın uygunluk skoruna ilişkin hızlı değerlendirme.",
+    },
+    "metric-hours": {
+      title: "Ortalama Çalışma Saati",
+      subtitle: "Kişi başına düşen haftalık ortalama çalışma yükü.",
+    },
+    "metric-planned-hours": {
+      title: "Toplam Planlanan Saat",
+      subtitle: "Seçili hafta için planlanan toplam çalışma saati.",
+    },
+    "metric-shifts": {
+      title: "Toplam Vardiya",
+      subtitle: "Seçili hafta için oluşturulan toplam vardiya sayısı.",
+    },
+    "day-shifts": {
+      title: "Günlere Göre Vardiya",
+      subtitle: "Haftanın günlerine göre toplam vardiya dağılımı.",
+    },
+    "score-history": {
+      title: "Uygunluk Skoru Geçmişi",
+      subtitle: "Son 7 günlük uygunluk skor trendi.",
+    },
+  } satisfies Record<ActiveModal, { title: string; subtitle: string }>;
 
   return (
-    <main ref={dashboardMainRef} style={styles.main}>
-      <div style={styles.dashboardGrid}>
+    <main ref={dashboardMainRef} className="dashboard-main-responsive" style={styles.main}>
+      <style jsx global>{`
+        .dashboard-main-responsive {
+          width: 100%;
+        }
+
+        .dashboard-grid-responsive {
+          grid-template-columns: minmax(0, 1fr) minmax(260px, 300px) !important;
+        }
+
+        .dashboard-metric-grid-responsive {
+          grid-template-columns: repeat(5, minmax(145px, 1fr)) !important;
+        }
+
+        .dashboard-bottom-insights-responsive {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr) minmax(0, 1.18fr) !important;
+        }
+
+        @media (max-width: 1240px) {
+          .dashboard-grid-responsive {
+            grid-template-columns: 1fr !important;
+          }
+
+          .dashboard-metric-grid-responsive {
+            grid-template-columns: repeat(3, minmax(170px, 1fr)) !important;
+          }
+        }
+
+        @media (max-width: 900px) {
+          .dashboard-main-responsive {
+            padding: 10px 12px 18px !important;
+          }
+
+          .dashboard-metric-grid-responsive,
+          .dashboard-bottom-insights-responsive {
+            grid-template-columns: 1fr !important;
+          }
+
+          .dashboard-plan-toolbar-responsive {
+            grid-template-columns: 1fr !important;
+            justify-items: stretch !important;
+          }
+        }
+
+        @media (max-width: 640px) {
+          .dashboard-main-responsive {
+            padding: 8px !important;
+          }
+        }
+      `}</style>
+      <div className="dashboard-grid-responsive" style={styles.dashboardGrid}>
         <div style={styles.leftColumn}>
           <div style={styles.errorStack}>
             {summaryError ? <p style={styles.errorText}>{summaryError}</p> : null}
             {scheduleError ? <p style={styles.errorText}>{scheduleError}</p> : null}
           </div>
 
-          <section style={styles.metricGrid}>
+          <section className="dashboard-metric-grid-responsive" style={styles.metricGrid}>
             <SummaryMetric
               icon={<UsersRound size={24} />}
               value={`${activeStaffCount} / ${staffCapacity}`}
               label="Aktif Personel"
               note="Detaylı Liste"
               tone="blue"
+              onClick={() => setActiveModal("metric-staff")}
             />
             <SummaryMetric
               icon={<CheckCircle2 size={24} />}
@@ -706,6 +841,7 @@ export default function DashboardPage() {
               label="Genel Uygunluk Skoru"
               note={totalAssignments ? "Çok iyi" : "Veri bekleniyor"}
               tone="green"
+              onClick={() => setActiveModal("metric-score")}
             />
             <SummaryMetric
               icon={<Clock3 size={24} />}
@@ -713,6 +849,7 @@ export default function DashboardPage() {
               label="Kişi Başına Ortalama Saat"
               note="Hedef: ≤ 45 saat"
               tone="purple"
+              onClick={() => setActiveModal("metric-hours")}
             />
             <SummaryMetric
               icon={<Clock3 size={24} />}
@@ -720,6 +857,7 @@ export default function DashboardPage() {
               label="Toplam Planlanan Saat"
               note="Bu Hafta"
               tone="amber"
+              onClick={() => setActiveModal("metric-planned-hours")}
             />
             <SummaryMetric
               icon={<CalendarDays size={24} />}
@@ -727,6 +865,7 @@ export default function DashboardPage() {
               label="Toplam Vardiya"
               note="Bu Hafta"
               tone="blue"
+              onClick={() => setActiveModal("metric-shifts")}
             />
           </section>
 
@@ -737,7 +876,7 @@ export default function DashboardPage() {
                 <MoreVertical size={17} />
               </button>
             </div>
-            <div style={styles.planToolbar}>
+            <div className="dashboard-plan-toolbar-responsive" style={styles.planToolbar}>
               <div style={styles.viewToggle}>
                 <button
                   type="button"
@@ -930,8 +1069,16 @@ export default function DashboardPage() {
             </footer>
           </section>
 
-          <section style={styles.bottomInsights}>
-            <article style={styles.chartCard}>
+          <section className="dashboard-bottom-insights-responsive" style={styles.bottomInsights}>
+            <article
+              style={{ ...styles.chartCard, ...styles.clickableCard }}
+              role="button"
+              tabIndex={0}
+              onClick={() => setActiveModal("distribution")}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") setActiveModal("distribution");
+              }}
+            >
               <h3 style={styles.chartTitle}>Vardiya Dağılımı</h3>
               <div style={styles.bottomDistribution}>
                 <div style={styles.bigDonut}>
@@ -939,15 +1086,27 @@ export default function DashboardPage() {
                   <span>Toplam Vardiya</span>
                 </div>
                 <div style={styles.bottomLegend}>
-                  <span><i style={{ ...styles.distributionDot, background: "#43bf76" }} />Mesai <b>14 (%43.8)</b></span>
-                  <span><i style={{ ...styles.distributionDot, background: "#7c3aed" }} />Nöbet <b>10 (%31.2)</b></span>
-                  <span><i style={{ ...styles.distributionDot, background: "#f59e0b" }} />İzinli <b>4 (%12.5)</b></span>
-                  <span><i style={{ ...styles.distributionDot, background: "#a8b3c7" }} />Dinlenme <b>4 (%12.5)</b></span>
+                  {(distributionItems.length ? distributionItems.slice(0, 4) : [
+                    { type: "Mesai", count: 14, percent: 44, color: "#43bf76" },
+                    { type: "Nöbet", count: 10, percent: 31, color: "#7c3aed" },
+                    { type: "İzinli", count: 4, percent: 13, color: "#f59e0b" },
+                    { type: "Dinlenme", count: 4, percent: 12, color: "#a8b3c7" },
+                  ]).map((item) => (
+                    <span key={item.type}><i style={{ ...styles.distributionDot, background: item.color }} />{item.type} <b>{item.count} (%{item.percent})</b></span>
+                  ))}
                 </div>
               </div>
             </article>
 
-            <article style={styles.chartCard}>
+            <article
+              style={{ ...styles.chartCard, ...styles.clickableCard }}
+              role="button"
+              tabIndex={0}
+              onClick={() => setActiveModal("day-shifts")}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") setActiveModal("day-shifts");
+              }}
+            >
               <div style={styles.chartHeader}>
                 <h3 style={styles.chartTitle}>Günlere Göre Toplam Vardiya</h3>
                 <span style={styles.chartSelect}>Vardiya Sayısı <ChevronDown size={13} /></span>
@@ -963,24 +1122,40 @@ export default function DashboardPage() {
               </div>
             </article>
 
-            <article style={styles.chartCard}>
+            <article
+              style={{ ...styles.chartCard, ...styles.clickableCard }}
+              role="button"
+              tabIndex={0}
+              onClick={() => setActiveModal("score-history")}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") setActiveModal("score-history");
+              }}
+            >
               <div style={styles.chartHeader}>
                 <h3 style={styles.chartTitle}>Uygunluk Skoru Geçmişi</h3>
                 <span style={styles.chartSelect}>7 Gün <ChevronDown size={13} /></span>
               </div>
               <div style={styles.scoreChart}>
-                {[88, 90, 93, 91, 94, 94, suitabilityScore || 94].map((score, index) => (
-                  <span
-                    key={`${score}-${index}`}
-                    style={{
-                      ...styles.scorePoint,
-                      left: `${8 + index * 14}%`,
-                      bottom: `${Math.max(18, score - 60)}%`,
-                    }}
-                  >
-                    %{score}
-                  </span>
-                ))}
+                <svg viewBox="0 0 390 150" preserveAspectRatio="none" style={styles.scoreLineSvg} aria-hidden="true">
+                  <defs>
+                    <linearGradient id="scoreLineGradient" x1="0" x2="1" y1="0" y2="0">
+                      <stop offset="0%" stopColor="#7c3aed" />
+                      <stop offset="100%" stopColor="#2563eb" />
+                    </linearGradient>
+                  </defs>
+                  <polyline points={scoreLinePath} fill="none" stroke="url(#scoreLineGradient)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                  {scoreChartPoints.map((point) => (
+                    <g key={`${point.label}-${point.score}`}>
+                      <circle cx={point.x} cy={point.y} r="5.5" fill="#ffffff" stroke="#3157e8" strokeWidth="3" />
+                      <text x={point.x} y={point.y - 12} textAnchor="middle" style={styles.scoreSvgLabel}>%{point.score}</text>
+                    </g>
+                  ))}
+                </svg>
+                <div style={styles.scoreAxisLabels}>
+                  {scoreChartPoints.map((point) => (
+                    <span key={point.label}>{point.label}</span>
+                  ))}
+                </div>
               </div>
             </article>
           </section>
@@ -994,7 +1169,7 @@ export default function DashboardPage() {
               <PlanSummaryRow icon={<CalendarDays size={16} />} label="Toplam Vardiya" value={String(plannedShiftCount)} />
               <PlanSummaryRow icon={<Clock3 size={16} />} label="Toplam Planlanan Saat" value={`${plannedHours} saat`} />
             </div>
-            <button type="button" style={styles.reportButton}>
+            <button type="button" style={styles.reportButton} onClick={() => setActiveModal("report")}>
               Detaylı Rapor
               <BarChart3 size={15} />
             </button>
@@ -1035,11 +1210,22 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          <section style={styles.sideCard}>
+          <section
+            style={{ ...styles.sideCard, ...styles.clickableSideCard }}
+            role="button"
+            tabIndex={0}
+            onClick={() => setActiveModal("workload")}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") setActiveModal("workload");
+            }}
+          >
             <div style={styles.sideTitleRow}>
               <h3 style={{ ...styles.sideTitle, margin: 0 }}>Bireysel Çalışma Grafiği</h3>
               {staffWorkloadBars.length > visibleWorkloadBars.length ? (
-                <button type="button" style={styles.inlineActionButton} onClick={() => setActiveModal("workload")}>
+                <button type="button" style={styles.inlineActionButton} onClick={(event) => {
+                  event.stopPropagation();
+                  setActiveModal("workload");
+                }}>
                   Tümünü gör
                 </button>
               ) : null}
@@ -1075,7 +1261,7 @@ export default function DashboardPage() {
                 <p style={styles.updateItemText}><strong>Personel verileri senkronize edildi</strong><small>28 Mayıs 2026 14:28</small></p>
               </div>
             </div>
-            <button type="button" style={styles.allUpdatesButton}>Tüm Güncellemeleri Gör</button>
+            <button type="button" style={styles.allUpdatesButton} onClick={() => setActiveModal("updates")}>Tüm Güncellemeleri Gör</button>
           </section>
         </aside>
       </div>
@@ -1209,6 +1395,10 @@ export default function DashboardPage() {
                           key={item.label}
                           type="button"
                           className="group grid min-h-[82px] place-items-center rounded-xl border border-indigo-100/80 bg-white/78 p-2.5 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:bg-white hover:shadow-[0_12px_26px_rgba(79,70,229,0.12)] active:translate-y-0"
+                          onClick={() => {
+                            setIsAssistantOpen(false);
+                            setActiveModal(item.modal);
+                          }}
                         >
                           <span className={`mb-1.5 grid h-9 w-9 place-items-center rounded-xl ${item.tone}`}>
                             <Icon size={20} />
@@ -1226,6 +1416,10 @@ export default function DashboardPage() {
                       key={text}
                       type="button"
                       className="flex h-10 items-center gap-2.5 rounded-xl bg-indigo-50/80 px-3.5 text-left text-xs font-bold text-indigo-950 transition hover:translate-x-0.5 hover:bg-indigo-100 active:scale-[0.99]"
+                      onClick={() => {
+                        setIsAssistantOpen(false);
+                        setActiveModal(index === 0 ? "day-shifts" : index === 1 ? "score-history" : "distribution");
+                      }}
                     >
                       <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-indigo-600 shadow-sm">
                         {index === 0 ? <Pin size={12} /> : <CheckCircle2 size={13} />}
@@ -1262,12 +1456,10 @@ export default function DashboardPage() {
             <div style={styles.modalHeader}>
               <div>
                 <h2 style={styles.modalTitle}>
-                  {activeModal === "workload" ? "Bireysel Çalışma Grafiği" : "Dağılım Analizi"}
+                  {modalCopy[activeModal].title}
                 </h2>
                 <p style={styles.modalSubtitle}>
-                  {activeModal === "workload"
-                    ? "Seçili hafta ve filtrelere göre personel bazlı çalışma yükü."
-                    : "Seçili hafta ve filtrelere göre vardiya dağılımı."}
+                  {modalCopy[activeModal].subtitle}
                 </p>
               </div>
               <button type="button" style={styles.modalCloseButton} onClick={() => setActiveModal(null)} aria-label="Kapat">
@@ -1289,7 +1481,7 @@ export default function DashboardPage() {
                   </div>
                 ))}
               </div>
-            ) : (
+            ) : activeModal === "distribution" ? (
               <div style={styles.modalDistributionGrid}>
                 <div style={styles.modalDonutWrap}>
                   <div style={styles.modalDonutChart} />
@@ -1305,6 +1497,88 @@ export default function DashboardPage() {
                       <b>{item.percent}%</b>
                     </div>
                   ))}
+                </div>
+              </div>
+            ) : activeModal === "day-shifts" ? (
+              <div style={styles.modalChartPanel}>
+                <div style={styles.modalBarGrid}>
+                  {weekDates.map((date, index) => (
+                    <div key={toIsoDate(date)} style={styles.modalBarItem}>
+                      <strong>{dayShiftCounts[index]}</strong>
+                      <span style={{ ...styles.modalBarFill, height: `${Math.max(28, (dayShiftCounts[index] / maxDayShiftCount) * 160)}px` }} />
+                      <small>{formatDayLabel(date)}</small>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : activeModal === "score-history" ? (
+              <div style={styles.modalChartPanel}>
+                <div style={styles.modalScoreChart}>
+                  <svg viewBox="0 0 390 170" preserveAspectRatio="none" style={styles.scoreLineSvg} aria-hidden="true">
+                    <polyline points={scoreLinePath} fill="none" stroke="#3157e8" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+                    {scoreChartPoints.map((point) => (
+                      <g key={`${point.label}-modal-${point.score}`}>
+                        <circle cx={point.x} cy={point.y + 10} r="6" fill="#ffffff" stroke="#3157e8" strokeWidth="3" />
+                        <text x={point.x} y={point.y - 5} textAnchor="middle" style={styles.scoreSvgLabel}>%{point.score}</text>
+                      </g>
+                    ))}
+                  </svg>
+                  <div style={styles.scoreAxisLabels}>
+                    {scoreChartPoints.map((point) => (
+                      <span key={`${point.label}-modal`}>{point.label}</span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : activeModal === "updates" ? (
+              <div style={styles.modalInfoList}>
+                <div style={styles.modalInfoRow}>
+                  <span style={styles.updateIcon}><CalendarDays size={14} /></span>
+                  <div>
+                    <strong>Vardiya planı güncellendi</strong>
+                    <small>{lastUpdated || "28 Mayıs 2026 14:32"}</small>
+                  </div>
+                </div>
+                <div style={styles.modalInfoRow}>
+                  <span style={styles.updateIcon}><UsersRound size={14} /></span>
+                  <div>
+                    <strong>Personel verileri senkronize edildi</strong>
+                    <small>28 Mayıs 2026 14:28</small>
+                  </div>
+                </div>
+                <div style={styles.modalInfoRow}>
+                  <span style={styles.updateIcon}><CheckCircle2 size={14} /></span>
+                  <div>
+                    <strong>Filtre ve görünüm tercihleri uygulandı</strong>
+                    <small>{viewMode === "weekly" ? "Haftalık görünüm" : "Günlük görünüm"}</small>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div style={styles.modalMetricGrid}>
+                <div style={styles.modalMetricCard}>
+                  <span>Aktif Personel</span>
+                  <strong>{activeStaffCount} / {staffCapacity}</strong>
+                </div>
+                <div style={styles.modalMetricCard}>
+                  <span>Uygunluk Skoru</span>
+                  <strong>%{suitabilityScore || 94}</strong>
+                </div>
+                <div style={styles.modalMetricCard}>
+                  <span>Ortalama Saat</span>
+                  <strong>{workloadAverage || 30.4}</strong>
+                </div>
+                <div style={styles.modalMetricCard}>
+                  <span>Planlanan Saat</span>
+                  <strong>{plannedHours}</strong>
+                </div>
+                <div style={styles.modalMetricCard}>
+                  <span>Toplam Vardiya</span>
+                  <strong>{plannedShiftCount}</strong>
+                </div>
+                <div style={styles.modalMetricCard}>
+                  <span>Seçili Aralık</span>
+                  <strong>{viewMode === "weekly" ? formatWeekRange(weekStart) : formatSingleDay(weekStart)}</strong>
                 </div>
               </div>
             )}
@@ -2064,6 +2338,10 @@ const styles: Record<string, React.CSSProperties> = {
     background: "#ffffff",
     padding: "10px 12px",
   },
+  clickableMetric: {
+    cursor: "pointer",
+    transition: "transform 180ms ease, box-shadow 180ms ease, border 180ms ease",
+  },
   metricIcon: {
     width: 46,
     height: 46,
@@ -2185,6 +2463,10 @@ const styles: Record<string, React.CSSProperties> = {
     padding: 16,
     boxShadow: "0 10px 24px rgba(15, 23, 42, 0.035)",
   },
+  clickableCard: {
+    cursor: "pointer",
+    transition: "transform 180ms ease, box-shadow 180ms ease",
+  },
   chartHeader: {
     display: "flex",
     alignItems: "center",
@@ -2268,7 +2550,33 @@ const styles: Record<string, React.CSSProperties> = {
     marginTop: 12,
     borderTop: "1px dashed #dfe7f4",
     borderBottom: "1px dashed #dfe7f4",
-    background: "linear-gradient(90deg, transparent 0 13%, rgba(49,87,232,.08) 13% 13.5%, transparent 13.5% 100%)",
+    background: "linear-gradient(180deg, rgba(49,87,232,.08) 0 1px, transparent 1px 33%, rgba(49,87,232,.08) 33% calc(33% + 1px), transparent calc(33% + 1px) 66%, rgba(49,87,232,.08) 66% calc(66% + 1px), transparent calc(66% + 1px) 100%)",
+    overflow: "hidden",
+  },
+  scoreLineSvg: {
+    position: "absolute",
+    inset: "4px 0 22px",
+    width: "100%",
+    height: "calc(100% - 26px)",
+    overflow: "visible",
+  },
+  scoreSvgLabel: {
+    fill: "#3157e8",
+    fontSize: 11,
+    fontWeight: 800,
+  },
+  scoreAxisLabels: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    display: "grid",
+    gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
+    gap: 4,
+    color: "#71809e",
+    fontSize: 10,
+    fontWeight: 700,
+    textAlign: "center",
   },
   scorePoint: {
     position: "absolute",
@@ -2393,6 +2701,85 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "12px 14px",
     color: "#334155",
     fontSize: 13,
+    fontWeight: 700,
+  },
+  modalMetricGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+    gap: 12,
+    overflow: "auto",
+    padding: 20,
+  },
+  modalMetricCard: {
+    minHeight: 94,
+    display: "grid",
+    alignContent: "center",
+    gap: 8,
+    borderRadius: 12,
+    border: "1px solid #e4ebf6",
+    background: "#fbfdff",
+    padding: "14px 16px",
+    color: "#40506d",
+    fontSize: 12,
+    fontWeight: 700,
+  },
+  modalChartPanel: {
+    overflow: "auto",
+    padding: 20,
+  },
+  modalBarGrid: {
+    height: 230,
+    display: "grid",
+    gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
+    alignItems: "end",
+    gap: 14,
+    borderRadius: 14,
+    border: "1px solid #e4ebf6",
+    background: "#fbfdff",
+    padding: "18px 18px 14px",
+  },
+  modalBarItem: {
+    height: "100%",
+    display: "grid",
+    gridTemplateRows: "22px 1fr 32px",
+    justifyItems: "center",
+    alignItems: "end",
+    color: "#40506d",
+    fontSize: 12,
+    fontWeight: 800,
+  },
+  modalBarFill: {
+    width: 30,
+    display: "block",
+    borderRadius: "9px 9px 4px 4px",
+    background: "linear-gradient(180deg,#7aa7ff,#3157e8)",
+    boxShadow: "0 10px 22px rgba(49,87,232,.22)",
+  },
+  modalScoreChart: {
+    position: "relative",
+    height: 260,
+    borderRadius: 14,
+    border: "1px solid #e4ebf6",
+    background: "linear-gradient(180deg, rgba(49,87,232,.08) 0 1px, transparent 1px 33%, rgba(49,87,232,.08) 33% calc(33% + 1px), transparent calc(33% + 1px) 66%, rgba(49,87,232,.08) 66% calc(66% + 1px), transparent calc(66% + 1px) 100%), #fbfdff",
+    padding: 18,
+  },
+  modalInfoList: {
+    display: "grid",
+    gap: 12,
+    overflow: "auto",
+    padding: 20,
+  },
+  modalInfoRow: {
+    display: "grid",
+    gridTemplateColumns: "34px 1fr",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 12,
+    border: "1px solid #e4ebf6",
+    background: "#fbfdff",
+    padding: "12px 14px",
+    color: "#40506d",
+    fontSize: 12,
     fontWeight: 700,
   },
   updateText: {
