@@ -634,11 +634,11 @@ export default function DashboardPage() {
     const start = assistantPositionRef.current ?? getAssistantDockPosition();
     const target = getAssistantDockPosition();
     const startTime = performance.now();
-    const duration = 380;
+    const duration = 820;
 
     const moveToDock = (timestamp: number) => {
       const progress = Math.min(1, (timestamp - startTime) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
+      const eased = progress * progress * progress * (progress * (progress * 6 - 15) + 10);
       const next = {
         x: start.x + (target.x - start.x) * eased,
         y: start.y + (target.y - start.y) * eased,
@@ -646,7 +646,7 @@ export default function DashboardPage() {
 
       assistantPositionRef.current = next;
       setAssistantPosition(next);
-      setAssistantTilt((1 - eased) * Math.max(-8, Math.min(8, (target.x - start.x) / 30)));
+      setAssistantTilt((1 - eased) * Math.max(-5, Math.min(5, (target.x - start.x) / 52)));
 
       if (progress >= 1) {
         assistantMomentumRef.current = null;
