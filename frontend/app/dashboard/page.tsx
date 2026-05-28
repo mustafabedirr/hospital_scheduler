@@ -1071,29 +1071,36 @@ export default function DashboardPage() {
 
           <section className="dashboard-bottom-insights-responsive" style={styles.bottomInsights}>
             <article
-              style={{ ...styles.chartCard, ...styles.clickableCard }}
+              style={{
+                ...styles.chartCard,
+                ...styles.clickableCard,
+                ...(isDistributionHovered ? styles.distributionCardHover : null),
+              }}
               role="button"
               tabIndex={0}
+              onMouseEnter={() => setIsDistributionHovered(true)}
+              onMouseLeave={() => setIsDistributionHovered(false)}
               onClick={() => setActiveModal("distribution")}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") setActiveModal("distribution");
               }}
             >
-              <h3 style={styles.chartTitle}>Vardiya Dağılımı</h3>
-              <div style={styles.bottomDistribution}>
-                <div style={styles.bigDonut}>
-                  <strong>{plannedShiftCount}</strong>
-                  <span>Toplam Vardiya</span>
-                </div>
-                <div style={styles.bottomLegend}>
-                  {(distributionItems.length ? distributionItems.slice(0, 4) : [
-                    { type: "Mesai", count: 14, percent: 44, color: "#43bf76" },
-                    { type: "Nöbet", count: 10, percent: 31, color: "#7c3aed" },
-                    { type: "İzinli", count: 4, percent: 13, color: "#f59e0b" },
-                    { type: "Dinlenme", count: 4, percent: 12, color: "#a8b3c7" },
-                  ]).map((item) => (
-                    <span key={item.type}><i style={{ ...styles.distributionDot, background: item.color }} />{item.type} <b>{item.count} (%{item.percent})</b></span>
-                  ))}
+              <div style={styles.sideTitleRow}>
+                <h3 style={{ ...styles.chartTitle, margin: 0 }}>Dağılım Analizi</h3>
+                <span style={styles.sideActionText}>Detay</span>
+              </div>
+              <div style={styles.distributionWrap}>
+                <div
+                  style={{
+                    ...styles.donutChart,
+                    ...(isDistributionHovered ? styles.donutChartHover : null),
+                  }}
+                />
+                <div style={styles.distributionList}>
+                  <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#7ccf9a" }} />Gündüz <b>56%</b></span>
+                  <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#6ca1ff" }} />Akşam <b>28%</b></span>
+                  <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#9a7cf4" }} />Gece <b>12%</b></span>
+                  <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#cbd5e1" }} />Boş <b>4%</b></span>
                 </div>
               </div>
             </article>
@@ -1173,41 +1180,6 @@ export default function DashboardPage() {
               Detaylı Rapor
               <BarChart3 size={15} />
             </button>
-          </section>
-
-          <section
-            style={{
-              ...styles.sideCard,
-              ...styles.clickableSideCard,
-              ...(isDistributionHovered ? styles.distributionCardHover : null),
-            }}
-            role="button"
-            tabIndex={0}
-            onMouseEnter={() => setIsDistributionHovered(true)}
-            onMouseLeave={() => setIsDistributionHovered(false)}
-            onClick={() => setActiveModal("distribution")}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") setActiveModal("distribution");
-            }}
-          >
-            <div style={styles.sideTitleRow}>
-              <h3 style={{ ...styles.sideTitle, margin: 0 }}>Dağılım Analizi</h3>
-              <span style={styles.sideActionText}>Detay</span>
-            </div>
-            <div style={styles.distributionWrap}>
-              <div
-                style={{
-                  ...styles.donutChart,
-                  ...(isDistributionHovered ? styles.donutChartHover : null),
-                }}
-              />
-              <div style={styles.distributionList}>
-                <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#7ccf9a" }} />Gündüz <b>56%</b></span>
-                <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#6ca1ff" }} />Akşam <b>28%</b></span>
-                <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#9a7cf4" }} />Gece <b>12%</b></span>
-                <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#cbd5e1" }} />Boş <b>4%</b></span>
-              </div>
-            </div>
           </section>
 
           <section
