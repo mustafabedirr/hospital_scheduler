@@ -15,7 +15,6 @@ import {
   MessageSquare,
   Moon,
   Search,
-  Sparkles,
   TrendingUp,
   Umbrella,
 } from "lucide-react";
@@ -104,6 +103,7 @@ function inferShiftKind(assignment?: AssignmentRow): ShiftKind {
 
   if (label.includes("izin")) return "İzinli";
   if (label.includes("nöbet") || label.includes("nobet")) return "Nöbet";
+  if (label.includes("mesai") || label.includes("gündüz") || label.includes("gunduz")) return "Gündüz";
   if (label.includes("gece") || start >= "20:00" || start < "08:00") return "Gece";
   if (label.includes("akşam") || label.includes("aksam") || start >= "16:00") return "Akşam";
   return "Gündüz";
@@ -536,9 +536,6 @@ export function StaffDashboardView({
                   <span><i style={{ ...styles.legendDot, background: "#7c5cff" }} /> Kullanılan 9 gün</span>
                 </div>
               </div>
-              <button type="button" className="staff-dashboard-interactive staff-dashboard-soft-button" style={styles.fullButton} onClick={() => window.location.assign("/calendar")}>
-                İzin & Talep İşlemleri <Sparkles size={15} />
-              </button>
             </StaffPanel>
 
             <StaffPanel title="Son Taleplerim" action={<button type="button" className="staff-dashboard-soft-button" style={styles.textAction} onClick={() => window.location.assign("/calendar")}>Tümünü Gör</button>}>
