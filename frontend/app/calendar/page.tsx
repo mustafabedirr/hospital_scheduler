@@ -155,7 +155,7 @@ export default function CalendarPage() {
   };
 
   return (
-    <main className="h-full overflow-hidden bg-[#f5f7fb] px-2 py-2 font-sans text-[#0d1b4c]">
+    <main className="my-3 ml-[10px] mr-4 h-[calc(100%-24px)] overflow-hidden bg-[#f5f7fb] font-sans text-[#0d1b4c]">
       <div className="grid h-full max-w-none gap-2">
         <section className="grid min-h-0 gap-3 xl:grid-cols-[minmax(0,1fr)_340px]">
           <Surface className="flex min-h-0 flex-col gap-2 p-3">
