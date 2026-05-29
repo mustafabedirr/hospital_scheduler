@@ -305,7 +305,7 @@ export function StaffDashboardView({
     <main className="staff-dashboard-shell" style={styles.shell}>
       <style jsx global>{`
         .staff-dashboard-layout {
-          grid-template-columns: minmax(0, 1fr) 330px;
+          grid-template-columns: minmax(0, 1fr) 340px;
         }
 
         .staff-dashboard-stats {
@@ -344,9 +344,74 @@ export function StaffDashboardView({
           box-shadow: 0 0 0 4px rgba(59, 91, 219, 0.1), 0 12px 26px rgba(25, 49, 111, 0.07) !important;
         }
 
+        .staff-dashboard-donut {
+          animation: staffDonutIn 780ms cubic-bezier(.2,.8,.2,1) both;
+        }
+
+        .staff-dashboard-score-circle {
+          animation: staffScorePulse 920ms cubic-bezier(.2,.8,.2,1) both;
+        }
+
+        .staff-dashboard-progress-fill {
+          transform-origin: left center;
+          animation: staffProgressGrow 820ms cubic-bezier(.2,.8,.2,1) both;
+        }
+
+        .staff-dashboard-announcement-copy {
+          font-size: 11px !important;
+          line-height: 1.45 !important;
+        }
+
+        @keyframes staffDonutIn {
+          from {
+            opacity: 0;
+            transform: scale(.88) rotate(-18deg);
+            filter: saturate(.82);
+          }
+          to {
+            opacity: 1;
+            transform: scale(1) rotate(0deg);
+            filter: saturate(1);
+          }
+        }
+
+        @keyframes staffScorePulse {
+          0% {
+            opacity: 0;
+            transform: scale(.86);
+            box-shadow: inset 0 0 0 8px rgba(96,201,120,.24), 0 0 0 0 rgba(96,201,120,.18);
+          }
+          70% {
+            opacity: 1;
+            transform: scale(1.03);
+            box-shadow: inset 0 0 0 8px rgba(96,201,120,.16), 0 0 0 12px rgba(96,201,120,.08);
+          }
+          100% {
+            opacity: 1;
+            transform: scale(1);
+            box-shadow: inset 0 0 0 8px rgba(96,201,120,.12), 0 0 0 0 rgba(96,201,120,0);
+          }
+        }
+
+        @keyframes staffProgressGrow {
+          from {
+            transform: scaleX(.08);
+            opacity: .35;
+          }
+          to {
+            transform: scaleX(1);
+            opacity: 1;
+          }
+        }
+
         @media (max-width: 1320px) {
           .staff-dashboard-layout {
             grid-template-columns: 1fr !important;
+          }
+
+          .staff-dashboard-content,
+          .staff-dashboard-rail {
+            grid-template-rows: none !important;
           }
         }
 
@@ -374,7 +439,7 @@ export function StaffDashboardView({
         }
       `}</style>
       <div className="staff-dashboard-layout" style={styles.layout}>
-        <div style={styles.content}>
+        <div className="staff-dashboard-content" style={styles.content}>
           <header className="staff-dashboard-header" style={styles.header}>
             <div>
               <h1 style={styles.greeting}>Günaydın, {firstName}!</h1>
@@ -461,7 +526,7 @@ export function StaffDashboardView({
           <section className="staff-dashboard-middle" style={styles.middleGrid}>
             <StaffPanel title="İzin Bakiyem">
               <div style={styles.leaveWrap}>
-                <div style={styles.donut}>
+                <div className="staff-dashboard-donut" style={styles.donut}>
                   <strong>{usableLeaveDays}</strong>
                   <span>gün</span>
                 </div>
@@ -507,7 +572,7 @@ export function StaffDashboardView({
             <StaffPanel title="Performansım">
               <div style={styles.performanceGrid}>
                 <div style={styles.performanceWrap}>
-                  <div style={styles.scoreCircle}>{performanceScore}%</div>
+                  <div className="staff-dashboard-score-circle" style={styles.scoreCircle}>{performanceScore}%</div>
                   <div>
                     <strong style={styles.performanceTitle}>Genel Skor</strong>
                     <p style={styles.performanceCopy}>Çok iyi</p>
@@ -524,6 +589,7 @@ export function StaffDashboardView({
                       <span>{label}</span>
                       <strong>{value}%</strong>
                       <i
+                        className="staff-dashboard-progress-fill"
                         style={{
                           gridColumn: "1 / -1",
                           display: "block",
@@ -564,7 +630,7 @@ export function StaffDashboardView({
           </StaffPanel>
         </div>
 
-        <aside id="staff-announcements" style={styles.rightRail}>
+        <aside id="staff-announcements" className="staff-dashboard-rail" style={styles.rightRail}>
           <StaffPanel title="Duyurular">
             <div style={styles.announcementList}>
               {filteredAnnouncements.map(([title, copy, date]) => (
@@ -572,7 +638,7 @@ export function StaffDashboardView({
                   <span style={styles.announcementIcon}><Megaphone size={17} /></span>
                   <div>
                     <strong>{title}</strong>
-                    <p>{copy}</p>
+                    <p className="staff-dashboard-announcement-copy">{copy}</p>
                     <small>{date}</small>
                   </div>
                 </article>
@@ -630,12 +696,14 @@ const styles: Record<string, CSSProperties> = {
   layout: {
     display: "grid",
     gap: 14,
-    alignItems: "start",
+    alignItems: "stretch",
+    minHeight: "100%",
   },
   content: {
     display: "grid",
     gap: 14,
     minWidth: 0,
+    gridTemplateRows: "auto auto minmax(245px, 1.15fr) minmax(210px, 0.9fr) auto",
   },
   header: {
     display: "grid",
@@ -721,7 +789,7 @@ const styles: Record<string, CSSProperties> = {
     display: "flex",
     gap: 14,
     alignItems: "center",
-    minHeight: 112,
+    minHeight: 104,
     padding: "18px 20px",
     border: "1px solid #e1e8f5",
     borderRadius: 14,
@@ -762,6 +830,7 @@ const styles: Record<string, CSSProperties> = {
   },
   panel: {
     minWidth: 0,
+    height: "100%",
     padding: 14,
     border: "1px solid #e1e8f5",
     borderRadius: 16,
@@ -832,7 +901,7 @@ const styles: Record<string, CSSProperties> = {
   shiftBlock: {
     display: "grid",
     gap: 6,
-    minHeight: 86,
+    minHeight: 94,
     padding: 12,
     borderRadius: 10,
     overflow: "hidden",
@@ -888,8 +957,10 @@ const styles: Record<string, CSSProperties> = {
   leaveWrap: {
     display: "flex",
     alignItems: "center",
+    justifyContent: "center",
     gap: 18,
     marginBottom: 18,
+    minHeight: 150,
   },
   donut: {
     display: "grid",
@@ -899,7 +970,7 @@ const styles: Record<string, CSSProperties> = {
     borderRadius: "50%",
     background: "conic-gradient(#4fc978 0 58%, #7c5cff 58% 82%, #ffb44a 82% 100%)",
     color: "#0b1540",
-    boxShadow: "inset 0 0 0 22px #fff",
+    boxShadow: "inset 0 0 0 22px #fff, 0 18px 34px rgba(79, 201, 120, 0.14)",
   },
   legendList: {
     display: "grid",
@@ -996,6 +1067,7 @@ const styles: Record<string, CSSProperties> = {
     gridTemplateColumns: "minmax(132px, 0.72fr) minmax(0, 1.28fr)",
     alignItems: "center",
     gap: 16,
+    minHeight: 150,
   },
   performanceWrap: {
     display: "flex",
@@ -1014,7 +1086,8 @@ const styles: Record<string, CSSProperties> = {
     width: 82,
     height: 82,
     borderRadius: "50%",
-    border: "8px solid #60c978",
+    border: "0",
+    background: "radial-gradient(circle at center, #ffffff 54%, transparent 55%), conic-gradient(#60c978 0 92%, #e6f4ec 92% 100%)",
     color: "#159447",
     fontSize: 20,
     fontWeight: 950,
@@ -1063,6 +1136,8 @@ const styles: Record<string, CSSProperties> = {
     display: "grid",
     gap: 12,
     minWidth: 0,
+    alignContent: "stretch",
+    gridTemplateRows: "minmax(210px, 1fr) minmax(150px, 0.72fr) minmax(250px, 1.08fr)",
   },
   announcementList: {
     display: "grid",
