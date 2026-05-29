@@ -79,7 +79,7 @@ export function CalendarDayCell({
         ) : null}
       </span>
 
-      <span className="grid min-w-0 max-w-full gap-1.5 overflow-hidden">
+      <span className="grid gap-1.5 overflow-visible">
         {visibleEvents.map((event) => (
           <ShiftEventChip
             key={event.id}
@@ -92,7 +92,7 @@ export function CalendarDayCell({
           />
         ))}
         {overflowCount > 0 ? (
-          <span className="max-w-full truncate rounded-lg bg-[#f1f5fb] px-2 py-1 text-[11px] font-black text-[#52617d]">
+          <span className="rounded-lg bg-[#f1f5fb] px-2 py-1 text-[11px] font-black text-[#52617d]">
             +{overflowCount} daha fazla
           </span>
         ) : null}
