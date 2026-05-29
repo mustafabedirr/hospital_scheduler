@@ -92,7 +92,7 @@ export function CalendarDayCell({
           />
         ))}
         {overflowCount > 0 ? (
-          <span className="rounded-[10px] px-1 py-1 text-[13px] font-black tracking-[-0.01em] text-[#6b738b]">
+          <span className="rounded-lg bg-[#f1f5fb] px-2 py-1 text-[11px] font-black text-[#52617d]">
             +{overflowCount} daha fazla
           </span>
         ) : null}
