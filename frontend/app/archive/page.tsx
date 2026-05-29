@@ -616,7 +616,9 @@ export default function ArchivePage() {
                       <Folder size={17} />
                       {name}
                     </span>
-                    <strong>{count}</strong>
+                    <span className="font-medium">
+                      {count}
+                    </span>
                   </button>
                 );
               })}
@@ -1021,7 +1023,7 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "0 12px",
     color: "#172033",
     cursor: "pointer",
-    fontWeight: 800,
+    fontWeight: 700,
     fontFamily: "inherit",
     textAlign: "left",
   },
