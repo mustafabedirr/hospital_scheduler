@@ -49,7 +49,7 @@ export function CalendarToolbar({
   );
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-2">
         <IconButton label="Önceki" onClick={onPrev}>
           <ChevronLeft className="h-4 w-4" />
@@ -60,7 +60,7 @@ export function CalendarToolbar({
         <button
           type="button"
           onClick={onToday}
-          className="h-9 rounded-xl bg-[#f1f5ff] px-4 text-xs font-black text-blue-700 transition duration-200 hover:-translate-y-0.5 hover:bg-blue-100 hover:shadow-[0_10px_20px_rgba(37,99,235,0.12)] active:translate-y-0 active:scale-[0.98]"
+          className="h-8 rounded-xl bg-[#f1f5ff] px-3 text-xs font-black text-blue-700 transition duration-200 hover:-translate-y-0.5 hover:bg-blue-100 hover:shadow-[0_10px_20px_rgba(37,99,235,0.12)] active:translate-y-0 active:scale-[0.98]"
         >
           Bugün
         </button>
@@ -70,13 +70,13 @@ export function CalendarToolbar({
         <button
           type="button"
           onClick={() => setMonthOpen((open) => !open)}
-          className="inline-flex h-10 min-w-[180px] items-center justify-center gap-2 rounded-xl border border-transparent px-4 text-center text-base font-black capitalize text-[#0d1b4c] transition duration-200 hover:border-[#dfe7f4] hover:bg-white hover:shadow-[0_12px_22px_rgba(15,23,42,0.06)] active:scale-[0.98]"
+          className="inline-flex h-8 min-w-[170px] items-center justify-center gap-2 rounded-xl border border-transparent px-3 text-center text-sm font-black capitalize text-[#0d1b4c] transition duration-200 hover:border-[#dfe7f4] hover:bg-white hover:shadow-[0_12px_22px_rgba(15,23,42,0.06)] active:scale-[0.98]"
         >
           {monthLabel}
           <ChevronDown className={`h-4 w-4 transition duration-200 ${monthOpen ? "rotate-180 text-blue-600" : "text-[#73819a]"}`} />
         </button>
         {monthOpen && onMonthChange ? (
-          <div className="absolute left-1/2 top-12 z-40 grid w-[220px] -translate-x-1/2 gap-1 rounded-2xl border border-[#dfe7f4] bg-white p-2 shadow-[0_18px_42px_rgba(15,23,42,0.14)]">
+          <div className="absolute left-1/2 top-10 z-40 grid w-[220px] -translate-x-1/2 gap-1 rounded-2xl border border-[#dfe7f4] bg-white p-2 shadow-[0_18px_42px_rgba(15,23,42,0.14)]">
             {monthOptions.map((option) => {
               const active =
                 option.date.getFullYear() === month.getFullYear() &&
@@ -116,7 +116,7 @@ export function CalendarToolbar({
             <button
               type="button"
               onClick={() => setFilterOpen((open) => !open)}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#dfe7f4] bg-white px-4 text-xs font-black text-[#40506d] transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:bg-[#f3f7ff] hover:text-blue-600 hover:shadow-[0_10px_20px_rgba(37,99,235,0.1)] active:translate-y-0 active:scale-[0.98]"
+              className="inline-flex h-8 items-center gap-2 rounded-xl border border-[#dfe7f4] bg-white px-3 text-xs font-black text-[#40506d] transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:bg-[#f3f7ff] hover:text-blue-600 hover:shadow-[0_10px_20px_rgba(37,99,235,0.1)] active:translate-y-0 active:scale-[0.98]"
             >
               <Filter className="h-4 w-4" />
               Filtrele
@@ -124,7 +124,7 @@ export function CalendarToolbar({
               <ChevronDown className={`h-4 w-4 transition duration-200 ${filterOpen ? "rotate-180" : ""}`} />
             </button>
             {filterOpen ? (
-              <div className="absolute right-0 top-12 z-40 grid w-[190px] gap-1 rounded-2xl border border-[#dfe7f4] bg-white p-2 shadow-[0_18px_42px_rgba(15,23,42,0.14)]">
+              <div className="absolute right-0 top-10 z-40 grid w-[190px] gap-1 rounded-2xl border border-[#dfe7f4] bg-white p-2 shadow-[0_18px_42px_rgba(15,23,42,0.14)]">
                 {filterOptions.map((option) => (
                   <button
                     key={option.value}

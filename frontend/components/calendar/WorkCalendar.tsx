@@ -122,15 +122,15 @@ export function WorkCalendar({
   };
 
   return (
-    <div className="overflow-hidden rounded-[18px] border border-[#dfe7f4] bg-white">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden rounded-[18px] border border-[#dfe7f4] bg-white">
       <div className={`grid border-b border-[#dfe7f4] bg-[#fbfdff] ${view === "day" ? "grid-cols-1" : "grid-cols-7"}`}>
         {headerDays.map((day) => (
-          <div key={day} className="h-9 border-r border-[#e5ecf6] text-center text-xs font-black leading-9 text-[#52617d] last:border-r-0">
+          <div key={day} className="h-7 border-r border-[#e5ecf6] text-center text-[11px] font-black leading-7 text-[#52617d] last:border-r-0">
             {day}
           </div>
         ))}
       </div>
-      <div className={`grid ${view === "day" ? "grid-cols-1" : "grid-cols-7"}`}>
+      <div className={`grid min-h-0 flex-1 auto-rows-fr ${view === "day" ? "grid-cols-1" : "grid-cols-7"}`}>
         {cells.map((date) => {
           const dateKey = toDateKey(date);
           const dayEvents = groupedEvents.get(dateKey) ?? [];
@@ -154,7 +154,7 @@ export function WorkCalendar({
           );
         })}
       </div>
-      <div className="flex flex-wrap items-center gap-5 border-t border-[#e5ecf6] bg-[#fbfdff] px-4 py-3 text-xs font-bold text-[#63708a]">
+      <div className="flex min-h-9 flex-wrap items-center gap-3 border-t border-[#e5ecf6] bg-[#fbfdff] px-3 py-1.5 text-[11px] font-bold text-[#63708a]">
         <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />Mesai</span>
         <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-violet-600" />Nöbet</span>
         <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-orange-500" />İzin</span>

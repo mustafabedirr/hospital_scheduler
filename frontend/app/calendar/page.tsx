@@ -155,17 +155,10 @@ export default function CalendarPage() {
   };
 
   return (
-    <main className="min-h-full overflow-auto bg-[#f5f7fb] px-5 py-5 font-sans text-[#0d1b4c]">
-      <div className="mx-auto grid max-w-[1500px] gap-4">
-        <header>
-          <h1 className="m-0 text-2xl font-black tracking-tight">Vardiya Takvimim</h1>
-          <p className="m-0 mt-1 text-sm font-bold text-[#52617d]">
-            Mevcut çalışma planınızı görüntüleyebilir ve vardiya detaylarını inceleyebilirsiniz.
-          </p>
-        </header>
-
-        <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <Surface className="grid gap-3 p-4">
+    <main className="h-full overflow-hidden bg-[#f5f7fb] px-2 py-2 font-sans text-[#0d1b4c]">
+      <div className="grid h-full max-w-none gap-2">
+        <section className="grid min-h-0 gap-3 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <Surface className="flex min-h-0 flex-col gap-2 p-3">
             <CalendarToolbar
               month={month}
               view={view}
@@ -192,8 +185,8 @@ export default function CalendarPage() {
             {loading ? <p className="m-0 text-xs font-bold text-[#8a96ad]">Takvim verileri yükleniyor...</p> : null}
           </Surface>
 
-          <aside className="grid content-start gap-4">
-            <Surface className="grid gap-3 p-4">
+          <aside className="grid min-h-0 content-start gap-3">
+            <Surface className="grid gap-2 p-3">
               <div className="flex items-center justify-between">
                 <h2 className="m-0 text-base font-black">Yaklaşan Vardiyalarım</h2>
                 <button
@@ -215,7 +208,7 @@ export default function CalendarPage() {
                   </div>
                 ) : (
                   upcomingEvents.map((event) => (
-                    <article key={event.id} className="grid gap-2 rounded-2xl border border-[#dfe7f4] bg-white p-3">
+                    <article key={event.id} className="grid gap-2 rounded-2xl border border-[#dfe7f4] bg-white p-2.5">
                       <p className="m-0 text-xs font-black text-[#0d1b4c]">{formatDateLabel(event.date)}</p>
                       <ShiftEventChip
                         title={event.title}
@@ -238,7 +231,7 @@ export default function CalendarPage() {
               </button>
             </Surface>
 
-            <Surface className="flex gap-3 bg-[#f8faff] p-4">
+            <Surface className="flex gap-3 bg-[#f8faff] p-3">
               <Info className="mt-1 h-5 w-5 shrink-0 text-blue-600" />
               <p className="m-0 text-sm font-bold leading-6 text-[#52617d]">
                 Takvimde bir güne tıkladığınızda hızlı işlemler menüsü açılır. “Talep Oluştur”
@@ -246,7 +239,7 @@ export default function CalendarPage() {
               </p>
             </Surface>
 
-            <Surface className="flex items-center gap-3 p-4">
+            <Surface className="flex items-center gap-3 p-3">
               <div className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-blue-700">
                 <CalendarDays className="h-6 w-6" />
               </div>

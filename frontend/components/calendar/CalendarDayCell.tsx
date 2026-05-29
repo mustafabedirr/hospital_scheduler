@@ -53,7 +53,7 @@ export function CalendarDayCell({
           onDateClick(dateKey);
         }
       }}
-      className={`relative flex min-h-[118px] flex-col border-r border-t border-[#e5ecf6] p-2 text-left transition duration-200 ${
+      className={`relative flex min-h-0 flex-col border-r border-t border-[#e5ecf6] p-2 text-left transition duration-200 ${
         inMonth ? "bg-white text-[#0d1b4c]" : "bg-[#f8faff] text-[#8a96ad]"
       } ${
         mode === "request-selection"
