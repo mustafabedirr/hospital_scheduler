@@ -235,7 +235,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const isDashboard = pathname.startsWith("/dashboard");
-  const shouldShowTopbar = isDashboard && !pathname.startsWith("/dashboard/chat");
+  const shouldShowTopbar = isDashboard && !pathname.startsWith("/dashboard/chat") && hasManagerAccess;
 
   return (
     <div

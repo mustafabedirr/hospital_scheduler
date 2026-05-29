@@ -23,6 +23,8 @@ import {
   X,
 } from "lucide-react";
 import { apiClient } from "@/lib/api";
+import { getMe, type AuthUser } from "@/lib/auth";
+import { StaffDashboardView } from "@/components/dashboard/staff-dashboard-view";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -53,6 +55,17 @@ type AssignmentRow = {
   shiftColor: string;
   startTime?: string | null;
   endTime?: string | null;
+};
+
+type AvailabilityRequestRow = {
+  id: number;
+  staffProfileName: string;
+  startDate: string;
+  endDate: string;
+  requestType: "leave" | "unavailable" | "preferred_off" | string;
+  notes: string;
+  approvalStatus: "pending" | "approved" | "rejected";
+  created_at: string;
 };
 
 type ShiftKind = "Gündüz" | "Akşam" | "Gece" | "Nöbet" | "İzinli" | "Dinlenme";
@@ -284,8 +297,10 @@ function PlanSummaryRow({ icon, label, value }: { icon: ReactNode; label: string
 
 export default function DashboardPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [staff, setStaff] = useState<StaffRow[]>([]);
   const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
+  const [availabilityRequests, setAvailabilityRequests] = useState<AvailabilityRequestRow[]>([]);
   const [weekStart, setWeekStart] = useState(() => getMonday(new Date()));
   const [lastUpdated, setLastUpdated] = useState("");
   const [isDistributionHovered, setIsDistributionHovered] = useState(false);
@@ -347,12 +362,14 @@ export default function DashboardPage() {
     }).toString();
 
     try {
-      const [staffResponse, assignmentResponse] = await Promise.all([
-        apiClient.get<{ staff: StaffRow[] }>("/staff/"),
-        apiClient.get<{ assignments: AssignmentRow[] }>(`/assignments/?${query}`),
-      ]);
-      setStaff(staffResponse.staff);
+      const assignmentResponse = await apiClient.get<{ assignments: AssignmentRow[] }>(`/assignments/?${query}`);
       setAssignments(assignmentResponse.assignments);
+      try {
+        const staffResponse = await apiClient.get<{ staff: StaffRow[] }>("/staff/");
+        setStaff(staffResponse.staff);
+      } catch {
+        setStaff([]);
+      }
       setLastUpdated(new Date().toLocaleString("tr-TR", {
         day: "2-digit",
         month: "long",
@@ -366,6 +383,28 @@ export default function DashboardPage() {
     }
   }, []);
 
+  const loadCurrentUser = useCallback(async () => {
+    try {
+      const response = await getMe();
+      setCurrentUser(response.user);
+    } catch {
+      setCurrentUser(null);
+    }
+  }, []);
+
+  const loadAvailabilityRequests = useCallback(async () => {
+    try {
+      const data = await apiClient.get<{ availabilityRequests: AvailabilityRequestRow[] }>("/availability-requests/");
+      setAvailabilityRequests(data.availabilityRequests);
+    } catch {
+      setAvailabilityRequests([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCurrentUser();
+  }, [loadCurrentUser]);
+
   useEffect(() => {
     void loadSummary();
   }, [loadSummary]);
@@ -373,6 +412,10 @@ export default function DashboardPage() {
   useEffect(() => {
     void loadSchedule(weekStart);
   }, [loadSchedule, weekStart]);
+
+  useEffect(() => {
+    void loadAvailabilityRequests();
+  }, [loadAvailabilityRequests]);
 
   const assignmentMap = useMemo(() => {
     const map = new Map<string, AssignmentRow>();
@@ -886,6 +929,27 @@ export default function DashboardPage() {
       subtitle: "Son 7 günlük uygunluk skor trendi.",
     },
   } satisfies Record<ActiveModal, { title: string; subtitle: string }>;
+
+  if (!currentUser) {
+    return (
+      <main style={{ ...styles.main, display: "grid", placeItems: "center", color: "#64748b", fontWeight: 800 }}>
+        Dashboard hazırlanıyor...
+      </main>
+    );
+  }
+
+  if (currentUser && !currentUser.isSuperuser && !currentUser.canManageDepartment) {
+    return (
+      <StaffDashboardView
+        user={currentUser}
+        assignments={assignments}
+        requests={availabilityRequests}
+        weekStart={weekStart}
+        weekDates={weekDates}
+        navigateSchedule={navigateSchedule}
+      />
+    );
+  }
 
   return (
     <main ref={dashboardMainRef} className="dashboard-main-responsive" style={styles.main}>
