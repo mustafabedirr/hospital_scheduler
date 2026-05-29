@@ -19,7 +19,7 @@ import {
   TrendingUp,
   Umbrella,
 } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { AuthUser } from "@/lib/auth";
 
 type AssignmentRow = {
@@ -215,6 +215,7 @@ export function StaffDashboardView({
   weekDates: Date[];
   navigateSchedule: (direction: -1 | 1) => void;
 }) {
+  const [searchQuery, setSearchQuery] = useState("");
   const displayName = formatDisplayName(user);
   const firstName = displayName.split(" ")[0] || displayName;
   const normalizedName = displayName.toLocaleLowerCase("tr-TR");
@@ -257,7 +258,26 @@ export function StaffDashboardView({
       created_at: "",
     },
   ];
+  const searchNeedle = searchQuery.trim().toLocaleLowerCase("tr-TR");
   const visibleRequests = relevantRequests.length > 0 ? relevantRequests : requestFallback;
+  const filteredRequests = visibleRequests.filter((request) => {
+    if (!searchNeedle) return true;
+    return `${requestTypeLabel[request.requestType] || request.requestType} ${formatRequestRange(request)} ${requestStatusLabel[request.approvalStatus]}`
+      .toLocaleLowerCase("tr-TR")
+      .includes(searchNeedle);
+  });
+  const announcements = useMemo(
+    () => [
+      ["Grip Aşısı Uygulaması", "1 Haziran itibarıyla grip aşısı uygulaması başlayacaktır.", "28 Mayıs 2026"],
+      ["Eğitim Programı", "Temel Yaşam Desteği eğitimi 2 Haziran'da gerçekleşecektir.", "27 Mayıs 2026"],
+      ["Sistem Güncellemesi", "29 Mayıs Cuma 22:00 - 23:00 arasında güncelleme yapılacaktır.", "27 Mayıs 2026"],
+    ],
+    []
+  );
+  const filteredAnnouncements = announcements.filter(([title, copy, date]) => {
+    if (!searchNeedle) return true;
+    return `${title} ${copy} ${date}`.toLocaleLowerCase("tr-TR").includes(searchNeedle);
+  });
   const usableLeaveDays = Math.max(0, 14 - relevantRequests.filter((request) => request.requestType === "leave").length);
   const performanceScore = weeklyAssignments.length > 0 ? 92 : 88;
   const scheduleCards = weekDates.map((date) => {
@@ -297,7 +317,31 @@ export function StaffDashboardView({
         }
 
         .staff-dashboard-middle {
-          grid-template-columns: 0.88fr 1.12fr 1fr;
+          grid-template-columns: 0.92fr 0.78fr 1.3fr;
+        }
+
+        .staff-dashboard-interactive {
+          transition: transform 160ms ease, border-color 160ms ease, background 160ms ease, box-shadow 160ms ease, color 160ms ease;
+        }
+
+        .staff-dashboard-interactive:hover {
+          transform: translateY(-2px);
+          border-color: #cbd8f4 !important;
+          box-shadow: 0 16px 30px rgba(37, 64, 140, 0.12) !important;
+        }
+
+        .staff-dashboard-interactive:active {
+          transform: translateY(0) scale(0.985);
+        }
+
+        .staff-dashboard-soft-button:hover {
+          background: #e6ecff !important;
+          color: #243fd3 !important;
+        }
+
+        .staff-dashboard-search:focus-within {
+          border-color: #93b4ff !important;
+          box-shadow: 0 0 0 4px rgba(59, 91, 219, 0.1), 0 12px 26px rgba(25, 49, 111, 0.07) !important;
         }
 
         @media (max-width: 1320px) {
@@ -337,11 +381,22 @@ export function StaffDashboardView({
               <p style={styles.headerCopy}>Bugün vardiya planını, taleplerini ve performansını tek ekrandan takip edebilirsin.</p>
             </div>
             <div style={styles.headerActions}>
-              <label style={styles.searchBox}>
+              <label className="staff-dashboard-search" style={styles.searchBox}>
                 <Search size={18} />
-                <input style={styles.searchInput} placeholder="Ara (vardiya, talep, duyuru...)" />
+                <input
+                  style={styles.searchInput}
+                  placeholder="Ara (vardiya, talep, duyuru...)"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                />
               </label>
-              <button type="button" style={styles.iconButton} aria-label="Bildirimler">
+              <button
+                type="button"
+                className="staff-dashboard-interactive"
+                style={styles.iconButton}
+                aria-label="Bildirimler"
+                onClick={() => document.querySelector("#staff-announcements")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              >
                 <Bell size={18} />
                 <span style={styles.notificationDot}>3</span>
               </button>
@@ -371,11 +426,11 @@ export function StaffDashboardView({
             title="Haftalık Vardiya Takvimin"
             action={
               <div style={styles.weekControls}>
-                <button type="button" style={styles.smallIconButton} onClick={() => navigateSchedule(-1)} aria-label="Önceki hafta">
+                <button type="button" className="staff-dashboard-interactive" style={styles.smallIconButton} onClick={() => navigateSchedule(-1)} aria-label="Önceki hafta">
                   <ChevronLeft size={17} />
                 </button>
                 <strong style={styles.weekRange}>{formatWeekRange(weekStart)}</strong>
-                <button type="button" style={styles.smallIconButton} onClick={() => navigateSchedule(1)} aria-label="Sonraki hafta">
+                <button type="button" className="staff-dashboard-interactive" style={styles.smallIconButton} onClick={() => navigateSchedule(1)} aria-label="Sonraki hafta">
                   <ChevronRight size={17} />
                 </button>
               </div>
@@ -397,7 +452,7 @@ export function StaffDashboardView({
             <div style={styles.scheduleNote}>
               <CheckCircle2 size={16} />
               <span>Vardiya değişikliği ve izin taleplerini takvim ekranından onaya gönderebilirsin.</span>
-              <button type="button" style={styles.linkButton} onClick={() => window.location.assign("/calendar")}>
+              <button type="button" className="staff-dashboard-soft-button" style={styles.linkButton} onClick={() => window.location.assign("/calendar")}>
                 Vardiya Takvimime Git <ArrowRight size={15} />
               </button>
             </div>
@@ -416,14 +471,16 @@ export function StaffDashboardView({
                   <span><i style={{ ...styles.legendDot, background: "#7c5cff" }} /> Kullanılan 9 gün</span>
                 </div>
               </div>
-              <button type="button" style={styles.fullButton} onClick={() => window.location.assign("/calendar")}>
+              <button type="button" className="staff-dashboard-interactive staff-dashboard-soft-button" style={styles.fullButton} onClick={() => window.location.assign("/calendar")}>
                 İzin & Talep İşlemleri <Sparkles size={15} />
               </button>
             </StaffPanel>
 
-            <StaffPanel title="Son Taleplerim" action={<button type="button" style={styles.textAction} onClick={() => window.location.assign("/calendar")}>Tümünü Gör</button>}>
+            <StaffPanel title="Son Taleplerim" action={<button type="button" className="staff-dashboard-soft-button" style={styles.textAction} onClick={() => window.location.assign("/calendar")}>Tümünü Gör</button>}>
               <div style={styles.requestList}>
-                {visibleRequests.map((request) => (
+                {filteredRequests.length === 0 ? (
+                  <div style={styles.emptyState}>Aramana uygun talep bulunamadı.</div>
+                ) : filteredRequests.map((request) => (
                   <article key={request.id} style={styles.requestItem}>
                     <span style={styles.requestIcon}><FileText size={16} /></span>
                     <div style={styles.requestBody}>
@@ -448,34 +505,38 @@ export function StaffDashboardView({
             </StaffPanel>
 
             <StaffPanel title="Performansım">
-              <div style={styles.performanceWrap}>
-                <div style={styles.scoreCircle}>{performanceScore}%</div>
-                <div>
-                  <strong style={styles.performanceTitle}>Genel Skor</strong>
-                  <p style={styles.performanceCopy}>Çok iyi</p>
+              <div style={styles.performanceGrid}>
+                <div style={styles.performanceWrap}>
+                  <div style={styles.scoreCircle}>{performanceScore}%</div>
+                  <div>
+                    <strong style={styles.performanceTitle}>Genel Skor</strong>
+                    <p style={styles.performanceCopy}>Çok iyi</p>
+                  </div>
+                </div>
+                <div style={styles.performanceBars}>
+                  {[
+                    ["Zamanında Giriş", 98],
+                    ["Vardiya Tamamlama", 96],
+                    ["Hasta Memnuniyeti", 90],
+                    ["Ekip İş Birliği", 86],
+                  ].map(([label, value]) => (
+                    <div key={String(label)} style={styles.progressRow}>
+                      <span>{label}</span>
+                      <strong>{value}%</strong>
+                      <i
+                        style={{
+                          gridColumn: "1 / -1",
+                          display: "block",
+                          height: 4,
+                          width: `${value}%`,
+                          borderRadius: 999,
+                          background: Number(value) < 88 ? "#f59e0b" : "#60c978",
+                        }}
+                      />
+                    </div>
+                  ))}
                 </div>
               </div>
-              {[
-                ["Zamanında Giriş", 98],
-                ["Vardiya Tamamlama", 96],
-                ["Hasta Memnuniyeti", 90],
-                ["Ekip İş Birliği", 86],
-              ].map(([label, value]) => (
-                <div key={String(label)} style={styles.progressRow}>
-                  <span>{label}</span>
-                  <strong>{value}%</strong>
-                  <i
-                    style={{
-                      gridColumn: "1 / -1",
-                      display: "block",
-                      height: 4,
-                      width: `${value}%`,
-                      borderRadius: 999,
-                      background: Number(value) < 88 ? "#f59e0b" : "#60c978",
-                    }}
-                  />
-                </div>
-              ))}
             </StaffPanel>
           </section>
 
@@ -485,6 +546,7 @@ export function StaffDashboardView({
                 <button
                   key={action.label}
                   type="button"
+                  className="staff-dashboard-interactive staff-dashboard-soft-button"
                   style={styles.quickAction}
                   onClick={() => {
                     if (action.href.startsWith("#")) {
@@ -505,11 +567,7 @@ export function StaffDashboardView({
         <aside id="staff-announcements" style={styles.rightRail}>
           <StaffPanel title="Duyurular">
             <div style={styles.announcementList}>
-              {[
-                ["Grip Aşısı Uygulaması", "1 Haziran itibarıyla grip aşısı uygulaması başlayacaktır.", "28 Mayıs 2026"],
-                ["Eğitim Programı", "Temel Yaşam Desteği eğitimi 2 Haziran'da gerçekleşecektir.", "27 Mayıs 2026"],
-                ["Sistem Güncellemesi", "29 Mayıs Cuma 22:00 - 23:00 arasında güncelleme yapılacaktır.", "27 Mayıs 2026"],
-              ].map(([title, copy, date]) => (
+              {filteredAnnouncements.map(([title, copy, date]) => (
                 <article key={title} style={styles.announcementItem}>
                   <span style={styles.announcementIcon}><Megaphone size={17} /></span>
                   <div>
@@ -532,7 +590,7 @@ export function StaffDashboardView({
               </div>
               <span style={styles.upcomingDate}>{upcomingShift ? formatShortDate(new Date(upcomingShift.assignmentDate)) : "-"}</span>
             </div>
-            <button type="button" style={styles.fullButton} onClick={() => window.location.assign("/calendar")}>Detayları Gör</button>
+            <button type="button" className="staff-dashboard-interactive staff-dashboard-soft-button" style={styles.fullButton} onClick={() => window.location.assign("/calendar")}>Detayları Gör</button>
           </StaffPanel>
 
           <section style={styles.aiPanel}>
@@ -545,12 +603,12 @@ export function StaffDashboardView({
             </div>
             <p style={styles.aiCopy}>Merhaba {firstName}! Vardiya planın ve taleplerin için sana yardımcı olabilirim.</p>
             {["Vardiya değişikliği talebi oluştur", "İzin bakiyemi hesapla", "Bu hafta vardiya istatistiklerim"].map((item) => (
-              <button key={item} type="button" style={styles.aiAction}>
+              <button key={item} type="button" className="staff-dashboard-interactive" style={styles.aiAction} onClick={() => window.location.assign("/dashboard/chat")}>
                 {item}
                 <ArrowRight size={15} />
               </button>
             ))}
-            <button type="button" style={styles.chatButton} onClick={() => window.location.assign("/dashboard/chat")}>
+            <button type="button" className="staff-dashboard-interactive" style={styles.chatButton} onClick={() => window.location.assign("/dashboard/chat")}>
               Sohbete Başla <ArrowRight size={16} />
             </button>
           </section>
@@ -564,24 +622,24 @@ const styles: Record<string, CSSProperties> = {
   shell: {
     height: "100%",
     overflow: "auto",
-    padding: 20,
+    padding: 16,
     background: "#f6f8ff",
     color: "#0b1540",
     fontFamily: "'Inter', 'Segoe UI', sans-serif",
   },
   layout: {
     display: "grid",
-    gap: 18,
+    gap: 14,
     alignItems: "start",
   },
   content: {
     display: "grid",
-    gap: 18,
+    gap: 14,
     minWidth: 0,
   },
   header: {
     display: "grid",
-    gap: 18,
+    gap: 14,
     gridTemplateColumns: "minmax(0, 1fr) minmax(320px, 430px)",
     alignItems: "center",
   },
@@ -657,7 +715,7 @@ const styles: Record<string, CSSProperties> = {
   },
   statGrid: {
     display: "grid",
-    gap: 14,
+    gap: 10,
   },
   statCard: {
     display: "flex",
@@ -704,7 +762,7 @@ const styles: Record<string, CSSProperties> = {
   },
   panel: {
     minWidth: 0,
-    padding: 18,
+    padding: 14,
     border: "1px solid #e1e8f5",
     borderRadius: 16,
     background: "#fff",
@@ -715,7 +773,7 @@ const styles: Record<string, CSSProperties> = {
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   panelTitle: {
     margin: 0,
@@ -882,7 +940,7 @@ const styles: Record<string, CSSProperties> = {
   },
   requestList: {
     display: "grid",
-    gap: 12,
+    gap: 9,
   },
   requestItem: {
     display: "grid",
@@ -923,11 +981,32 @@ const styles: Record<string, CSSProperties> = {
     background: "#fee2e2",
     color: "#dc2626",
   },
+  emptyState: {
+    border: "1px dashed #dbe4f3",
+    borderRadius: 12,
+    padding: 12,
+    background: "#f8faff",
+    color: "#667391",
+    fontSize: 12,
+    fontWeight: 800,
+    textAlign: "center",
+  },
+  performanceGrid: {
+    display: "grid",
+    gridTemplateColumns: "minmax(132px, 0.72fr) minmax(0, 1.28fr)",
+    alignItems: "center",
+    gap: 16,
+  },
   performanceWrap: {
     display: "flex",
     alignItems: "center",
-    gap: 18,
-    marginBottom: 18,
+    gap: 12,
+    marginBottom: 0,
+  },
+  performanceBars: {
+    display: "grid",
+    gap: 8,
+    minWidth: 0,
   },
   scoreCircle: {
     display: "grid",
@@ -956,8 +1035,8 @@ const styles: Record<string, CSSProperties> = {
     display: "grid",
     gridTemplateColumns: "1fr auto",
     gap: 8,
-    paddingBottom: 10,
-    marginTop: 10,
+    paddingBottom: 4,
+    marginTop: 0,
     color: "#243152",
     fontSize: 11,
     fontWeight: 900,
@@ -965,7 +1044,7 @@ const styles: Record<string, CSSProperties> = {
   quickGrid: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-    gap: 12,
+    gap: 10,
   },
   quickAction: {
     display: "grid",
@@ -982,12 +1061,12 @@ const styles: Record<string, CSSProperties> = {
   },
   rightRail: {
     display: "grid",
-    gap: 16,
+    gap: 12,
     minWidth: 0,
   },
   announcementList: {
     display: "grid",
-    gap: 18,
+    gap: 12,
   },
   announcementItem: {
     display: "grid",
