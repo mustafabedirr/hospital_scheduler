@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, CalendarCheck, CircleOff, Info, Send, Sun, X } from "lucide-react";
 import { CalendarToolbar, type CalendarView } from "@/components/calendar/CalendarToolbar";
+import { CalendarBoard } from "@/components/calendar/calendar-board";
 import { WorkCalendar, type CalendarEvent } from "@/components/calendar/WorkCalendar";
 import { ShiftEventChip } from "@/components/calendar/ShiftEventChip";
 import { Surface } from "@/components/ui/Surface";
@@ -188,6 +189,58 @@ function findShiftTypeByTitle(shiftTypes: ShiftTypeOption[], title?: string) {
 }
 
 export default function CalendarPage() {
+  const [variant, setVariant] = useState<"loading" | "admin" | "staff">("loading");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const me = await getMe();
+        if (cancelled) return;
+        setVariant(me.user.isSuperuser || me.user.canManageDepartment ? "admin" : "staff");
+      } catch {
+        if (!cancelled) {
+          setVariant("staff");
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (variant === "loading") {
+    return (
+      <main className="my-3 ml-[10px] mr-4 grid h-[calc(100%-24px)] place-items-center overflow-hidden bg-[#f5f7fb] font-sans text-sm font-bold text-[#63708a]">
+        Takvim yükleniyor...
+      </main>
+    );
+  }
+
+  if (variant === "admin") {
+    return (
+      <main
+        style={{
+          padding: "24px 30px",
+          fontFamily: "'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+          height: "100%",
+          minHeight: 0,
+          overflow: "hidden",
+          boxSizing: "border-box",
+          background: "linear-gradient(135deg, #f8fbff 0%, #f3f7ff 100%)",
+        }}
+      >
+        <CalendarBoard />
+      </main>
+    );
+  }
+
+  return <StaffCalendarPage />;
+}
+
+function StaffCalendarPage() {
   const [month, setMonth] = useState(() => new Date());
   const [view, setView] = useState<CalendarView>("month");
   const [events, setEvents] = useState<CalendarEvent[]>([]);
