@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Bell, CalendarDays, Info, Search } from "lucide-react";
+import { ArrowRight, CalendarDays, Info } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { CalendarToolbar, type CalendarView } from "@/components/calendar/CalendarToolbar";
 import { WorkCalendar, type CalendarEvent } from "@/components/calendar/WorkCalendar";
@@ -23,6 +23,8 @@ type ApiCalendarEvent = {
     shift_type?: string;
   };
 };
+
+const allShiftTypes: Array<CalendarEvent["type"]> = ["mesai", "nobet", "izin", "dinlenme"];
 
 function normalizeDate(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), 1);
@@ -74,9 +76,10 @@ function formatDateLabel(date: string) {
 
 export default function CalendarPage() {
   const router = useRouter();
-  const [month, setMonth] = useState(() => normalizeDate(new Date()));
+  const [month, setMonth] = useState(() => new Date());
   const [view, setView] = useState<CalendarView>("month");
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [activeTypes, setActiveTypes] = useState<Array<CalendarEvent["type"]>>(allShiftTypes);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -106,13 +109,46 @@ export default function CalendarPage() {
     void loadCalendar();
   }, [loadCalendar]);
 
+  const filteredEvents = useMemo(
+    () => events.filter((event) => activeTypes.includes(event.type)),
+    [activeTypes, events]
+  );
+
   const upcomingEvents = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
-    return events
+    return filteredEvents
       .filter((event) => event.date >= today)
       .sort((first, second) => first.date.localeCompare(second.date))
       .slice(0, 4);
-  }, [events]);
+  }, [filteredEvents]);
+
+  const moveCalendar = (direction: -1 | 1) => {
+    setMonth((current) => {
+      if (view === "month") {
+        return new Date(current.getFullYear(), current.getMonth() + direction, 1);
+      }
+
+      const next = new Date(current);
+      next.setDate(current.getDate() + (view === "week" ? direction * 7 : direction));
+      return next;
+    });
+  };
+
+  const toggleType = (type: CalendarEvent["type"]) => {
+    setActiveTypes((current) => {
+      if (current.includes(type) && current.length > 1) {
+        return current.filter((item) => item !== type);
+      }
+      if (current.includes(type)) return current;
+      return [...current, type];
+    });
+  };
+
+  const resetCalendar = () => {
+    setActiveTypes(allShiftTypes);
+    setView("month");
+    setMonth(new Date());
+  };
 
   const goToRequest = (date: string) => {
     router.push(`/my-availability?date=${date}`);
@@ -121,26 +157,11 @@ export default function CalendarPage() {
   return (
     <main className="min-h-full overflow-auto bg-[#f5f7fb] px-5 py-5 font-sans text-[#0d1b4c]">
       <div className="mx-auto grid max-w-[1500px] gap-4">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="m-0 text-2xl font-black tracking-tight">Vardiya Takvimim</h1>
-            <p className="m-0 mt-1 text-sm font-bold text-[#52617d]">
-              Mevcut çalışma planınızı görüntüleyebilir ve vardiya detaylarını inceleyebilirsiniz.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <label className="hidden h-11 min-w-[300px] items-center gap-2 rounded-2xl border border-[#dfe7f4] bg-white px-3 text-sm text-[#8a96ad] shadow-[0_10px_24px_rgba(15,23,42,0.04)] md:flex">
-              <Search className="h-4 w-4" />
-              <input
-                className="min-w-0 flex-1 bg-transparent text-sm font-bold outline-none placeholder:text-[#8a96ad]"
-                placeholder="Ara (vardiya, tarih, duyuru...)"
-              />
-            </label>
-            <button className="relative grid h-11 w-11 place-items-center rounded-2xl border border-[#dfe7f4] bg-white text-[#40506d] shadow-[0_10px_24px_rgba(15,23,42,0.04)] transition hover:-translate-y-0.5 hover:text-blue-600" type="button">
-              <Bell className="h-5 w-5" />
-              <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500" />
-            </button>
-          </div>
+        <header>
+          <h1 className="m-0 text-2xl font-black tracking-tight">Vardiya Takvimim</h1>
+          <p className="m-0 mt-1 text-sm font-bold text-[#52617d]">
+            Mevcut çalışma planınızı görüntüleyebilir ve vardiya detaylarını inceleyebilirsiniz.
+          </p>
         </header>
 
         <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
@@ -148,17 +169,24 @@ export default function CalendarPage() {
             <CalendarToolbar
               month={month}
               view={view}
-              onPrev={() => setMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}
-              onNext={() => setMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}
-              onToday={() => setMonth(normalizeDate(new Date()))}
+              onPrev={() => moveCalendar(-1)}
+              onNext={() => moveCalendar(1)}
+              onToday={() => setMonth(new Date())}
+              onMonthChange={(nextMonth) => setMonth(normalizeDate(nextMonth))}
               onViewChange={setView}
-              onFilter={() => undefined}
+              filterOptions={[
+                { value: "mesai", label: "Mesai", active: activeTypes.includes("mesai"), onToggle: () => toggleType("mesai") },
+                { value: "nobet", label: "Nöbet", active: activeTypes.includes("nobet"), onToggle: () => toggleType("nobet") },
+                { value: "izin", label: "İzin", active: activeTypes.includes("izin"), onToggle: () => toggleType("izin") },
+                { value: "dinlenme", label: "Dinlenme", active: activeTypes.includes("dinlenme"), onToggle: () => toggleType("dinlenme") },
+              ]}
             />
             {error ? <div className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{error}</div> : null}
             <WorkCalendar
               mode="view"
               month={month}
-              events={events}
+              view={view}
+              events={filteredEvents}
               onCreateRequestFromDate={goToRequest}
             />
             {loading ? <p className="m-0 text-xs font-bold text-[#8a96ad]">Takvim verileri yükleniyor...</p> : null}
@@ -168,7 +196,11 @@ export default function CalendarPage() {
             <Surface className="grid gap-3 p-4">
               <div className="flex items-center justify-between">
                 <h2 className="m-0 text-base font-black">Yaklaşan Vardiyalarım</h2>
-                <button type="button" className="text-xs font-black text-blue-700 transition hover:text-blue-800">
+                <button
+                  type="button"
+                  onClick={resetCalendar}
+                  className="text-xs font-black text-blue-700 transition hover:text-blue-800 active:scale-[0.98]"
+                >
                   Tümü
                 </button>
               </div>
@@ -198,7 +230,8 @@ export default function CalendarPage() {
               </div>
               <button
                 type="button"
-                className="mt-1 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#f1f5ff] text-xs font-black text-blue-700 transition hover:-translate-y-0.5 hover:bg-blue-100 active:translate-y-0"
+                onClick={resetCalendar}
+                className="mt-1 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#f1f5ff] text-xs font-black text-blue-700 transition hover:-translate-y-0.5 hover:bg-blue-100 hover:shadow-[0_12px_22px_rgba(37,99,235,0.12)] active:translate-y-0 active:scale-[0.98]"
               >
                 Tüm Vardiyalarım
                 <ArrowRight className="h-4 w-4" />

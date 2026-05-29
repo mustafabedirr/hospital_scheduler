@@ -3,6 +3,7 @@ import { CalendarDayCell } from "./CalendarDayCell";
 import type { ShiftType } from "./ShiftEventChip";
 
 export type WorkCalendarMode = "view" | "request-selection";
+export type WorkCalendarView = "month" | "week" | "day";
 
 export type CalendarEvent = {
   id: string;
@@ -17,6 +18,7 @@ export type CalendarEvent = {
 export type WorkCalendarProps = {
   mode: WorkCalendarMode;
   month: Date;
+  view?: WorkCalendarView;
   events: CalendarEvent[];
   selectedDates?: string[];
   onDateSelect?: (date: string) => void;
@@ -38,8 +40,23 @@ function getMonthCells(month: Date) {
   const mondayOffset = (first.getDay() + 6) % 7;
   const start = new Date(first);
   start.setDate(first.getDate() - mondayOffset);
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cellCount = Math.ceil((mondayOffset + daysInMonth) / 7) * 7;
 
-  return Array.from({ length: 42 }, (_, index) => {
+  return Array.from({ length: cellCount }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    return date;
+  });
+}
+
+function getWeekCells(month: Date) {
+  const focusDate = new Date(month.getFullYear(), month.getMonth(), 1);
+  const mondayOffset = (focusDate.getDay() + 6) % 7;
+  const start = new Date(focusDate);
+  start.setDate(focusDate.getDate() - mondayOffset);
+
+  return Array.from({ length: 7 }, (_, index) => {
     const date = new Date(start);
     date.setDate(start.getDate() + index);
     return date;
@@ -49,6 +66,7 @@ function getMonthCells(month: Date) {
 export function WorkCalendar({
   mode,
   month,
+  view = "month",
   events,
   selectedDates = [],
   onDateSelect,
@@ -67,7 +85,21 @@ export function WorkCalendar({
     return map;
   }, [events]);
 
-  const cells = useMemo(() => getMonthCells(month), [month]);
+  const cells = useMemo(() => {
+    if (view === "day") return [month];
+    if (view === "week") return getWeekCells(month);
+    return getMonthCells(month);
+  }, [month, view]);
+  const headerDays = useMemo(() => {
+    if (view !== "day") return weekdays;
+    return [
+      month.toLocaleDateString("tr-TR", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+      }),
+    ];
+  }, [month, view]);
 
   const handleDateClick = (dateKey: string) => {
     if (mode === "request-selection") {
@@ -91,14 +123,14 @@ export function WorkCalendar({
 
   return (
     <div className="overflow-hidden rounded-[18px] border border-[#dfe7f4] bg-white">
-      <div className="grid grid-cols-7 border-b border-[#dfe7f4] bg-[#fbfdff]">
-        {weekdays.map((day) => (
+      <div className={`grid border-b border-[#dfe7f4] bg-[#fbfdff] ${view === "day" ? "grid-cols-1" : "grid-cols-7"}`}>
+        {headerDays.map((day) => (
           <div key={day} className="h-9 border-r border-[#e5ecf6] text-center text-xs font-black leading-9 text-[#52617d] last:border-r-0">
             {day}
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-7">
+      <div className={`grid ${view === "day" ? "grid-cols-1" : "grid-cols-7"}`}>
         {cells.map((date) => {
           const dateKey = toDateKey(date);
           const dayEvents = groupedEvents.get(dateKey) ?? [];
