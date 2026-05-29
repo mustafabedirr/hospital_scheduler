@@ -320,6 +320,47 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             backdropFilter: "blur(10px)",
           }}
         >
+          <style jsx global>{`
+            .logout-confirm-icon-button,
+            .logout-confirm-secondary,
+            .logout-confirm-primary {
+              transition:
+                background 160ms ease,
+                border-color 160ms ease,
+                color 160ms ease,
+                box-shadow 160ms ease,
+                transform 160ms ease;
+            }
+
+            .logout-confirm-icon-button:not(:disabled):hover {
+              transform: translateY(-1px);
+              border-color: #bfccdf !important;
+              background: #f8fbff !important;
+              color: #3b5bdb !important;
+              box-shadow: 0 10px 20px rgba(15, 23, 42, 0.08);
+            }
+
+            .logout-confirm-secondary:not(:disabled):hover {
+              transform: translateY(-1px);
+              border-color: #bfccdf !important;
+              background: #f8fbff !important;
+              color: #334155 !important;
+              box-shadow: 0 12px 24px rgba(15, 23, 42, 0.08);
+            }
+
+            .logout-confirm-primary:not(:disabled):hover {
+              transform: translateY(-1px);
+              background: #2f49c8 !important;
+              box-shadow: 0 18px 34px rgba(59, 91, 219, 0.3) !important;
+            }
+
+            .logout-confirm-icon-button:not(:disabled):active,
+            .logout-confirm-secondary:not(:disabled):active,
+            .logout-confirm-primary:not(:disabled):active {
+              transform: translateY(0) scale(0.985);
+              box-shadow: 0 8px 16px rgba(15, 23, 42, 0.1) !important;
+            }
+          `}</style>
           <section
             role="dialog"
             aria-modal="true"
@@ -362,6 +403,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <button
                 type="button"
+                className="logout-confirm-icon-button"
                 disabled={showLogoutLoading}
                 onClick={() => setShowLogoutConfirm(false)}
                 aria-label="Kapat"
@@ -385,6 +427,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 22 }}>
               <button
                 type="button"
+                className="logout-confirm-secondary"
                 disabled={showLogoutLoading}
                 onClick={() => setShowLogoutConfirm(false)}
                 style={{
@@ -403,6 +446,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
               <button
                 type="button"
+                className="logout-confirm-primary"
                 disabled={showLogoutLoading}
                 onClick={handleLogout}
                 style={{
