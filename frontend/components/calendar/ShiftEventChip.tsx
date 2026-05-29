@@ -1,7 +1,7 @@
-import { CalendarDays, Clock, Coffee, Moon, PartyPopper } from "lucide-react";
+import { CalendarDays, ClipboardList, Clock, Coffee, LockKeyhole, Moon, PartyPopper } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-export type ShiftType = "mesai" | "nobet" | "izin" | "dinlenme" | "tatil";
+export type ShiftType = "mesai" | "nobet" | "izin" | "dinlenme" | "tatil" | "talep" | "bloklu";
 
 type ShiftEventChipProps = {
   title: string;
@@ -18,6 +18,8 @@ const toneClass: Record<ShiftType, string> = {
   izin: "border-orange-100 bg-orange-50 text-orange-800 hover:border-orange-200 hover:bg-orange-100",
   dinlenme: "border-slate-100 bg-slate-50 text-slate-600 hover:border-slate-200 hover:bg-slate-100",
   tatil: "border-red-100 bg-red-50 text-red-800 hover:border-red-200 hover:bg-red-100",
+  talep: "border-sky-100 bg-sky-50 text-sky-800 hover:border-sky-200 hover:bg-sky-100",
+  bloklu: "border-rose-100 bg-rose-50 text-rose-800 hover:border-rose-200 hover:bg-rose-100",
 };
 
 const iconClass: Record<ShiftType, LucideIcon> = {
@@ -26,6 +28,8 @@ const iconClass: Record<ShiftType, LucideIcon> = {
   izin: Coffee,
   dinlenme: CalendarDays,
   tatil: PartyPopper,
+  talep: ClipboardList,
+  bloklu: LockKeyhole,
 };
 
 export function ShiftEventChip({

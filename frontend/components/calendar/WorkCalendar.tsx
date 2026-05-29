@@ -29,6 +29,16 @@ export type WorkCalendarProps = {
 
 const weekdays = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
+const eventDisplayPriority: Record<ShiftType, number> = {
+  bloklu: 0,
+  talep: 1,
+  mesai: 2,
+  nobet: 2,
+  izin: 3,
+  dinlenme: 4,
+  tatil: 4,
+};
+
 function toDateKey(date: Date) {
   const year = date.getFullYear();
   const month = `${date.getMonth() + 1}`.padStart(2, "0");
@@ -83,6 +93,9 @@ export function WorkCalendar({
       list.push(event);
       map.set(event.date, list);
     }
+    for (const list of map.values()) {
+      list.sort((first, second) => eventDisplayPriority[first.type] - eventDisplayPriority[second.type]);
+    }
     return map;
   }, [events]);
 
@@ -108,7 +121,9 @@ export function WorkCalendar({
       return;
     }
 
-    const firstEvent = groupedEvents.get(dateKey)?.[0];
+    const dayEvents = groupedEvents.get(dateKey) ?? [];
+    const firstEvent =
+      dayEvents.find((event) => event.type === "mesai" || event.type === "nobet") ?? dayEvents[0];
     if (firstEvent) {
       setActiveEventId(firstEvent.id);
       onEventClick?.(firstEvent);
@@ -164,6 +179,8 @@ export function WorkCalendar({
         <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-orange-500" />İzin</span>
         <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-slate-300" />Dinlenme</span>
         <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-red-500" />Resmi tatil</span>
+        <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-sky-500" />Talep</span>
+        <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-rose-500" />Bloklu</span>
         <span className="ml-auto text-[#8a96ad]">
           {mode === "view"
             ? "Günlere tıklayarak vardiya detaylarını görüntüleyebilir veya talep oluşturabilirsiniz."

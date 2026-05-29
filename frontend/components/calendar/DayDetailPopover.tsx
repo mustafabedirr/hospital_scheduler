@@ -14,6 +14,8 @@ const typeLabel: Record<CalendarEvent["type"], string> = {
   izin: "İzin",
   dinlenme: "Dinlenme",
   tatil: "Resmi Tatil",
+  talep: "Talep",
+  bloklu: "Bloklu",
 };
 
 export function DayDetailPopover({

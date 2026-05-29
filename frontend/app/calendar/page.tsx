@@ -147,6 +147,22 @@ function formatCreatedAt(value: string) {
   });
 }
 
+function getDateKeysInRange(startDate: string, endDate: string) {
+  const start = new Date(`${startDate}T12:00:00`);
+  const end = new Date(`${endDate}T12:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+    return [];
+  }
+
+  const keys: string[] = [];
+  const cursor = new Date(start);
+  while (cursor <= end) {
+    keys.push(cursor.toISOString().slice(0, 10));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return keys;
+}
+
 function normalizeLabel(value: string) {
   return value.toLocaleLowerCase("tr-TR");
 }
@@ -215,6 +231,35 @@ export default function CalendarPage() {
   const filteredEvents = useMemo(
     () => events.filter((event) => activeTypes.includes(event.type)),
     [activeTypes, events]
+  );
+
+  const requestCalendarEvents = useMemo<CalendarEvent[]>(
+    () =>
+      requests.flatMap((request) => {
+        if (request.approvalStatus === "rejected") return [];
+
+        const requestType = request.requestType as AvailabilityRequestType;
+        const requestLabel = requestTypeMeta[requestType]?.label || request.requestType;
+        const statusLabel = request.approvalStatus === "approved" ? "Onaylandı" : "Onay bekliyor";
+        const eventType: CalendarEvent["type"] = request.approvalStatus === "approved" ? "bloklu" : "talep";
+        const title = request.approvalStatus === "approved" ? `Bloklu: ${requestLabel}` : `${requestLabel} Talebi`;
+
+        return getDateKeysInRange(request.startDate, request.endDate).map((date) => ({
+          id: `availability-request-${request.id}-${date}`,
+          date,
+          title,
+          type: eventType,
+          shiftTypeId: null,
+          startTime: statusLabel,
+          departmentName: request.shiftTypeName || "Tüm vardiyalar",
+        }));
+      }),
+    [requests]
+  );
+
+  const calendarEvents = useMemo(
+    () => [...requestCalendarEvents, ...filteredEvents],
+    [filteredEvents, requestCalendarEvents]
   );
 
   const upcomingEvents = useMemo(() => {
@@ -347,7 +392,7 @@ export default function CalendarPage() {
               mode="view"
               month={month}
               view={view}
-              events={filteredEvents}
+              events={calendarEvents}
               onCreateRequestFromDate={openRequestModal}
             />
             {loading ? <p className="m-0 text-xs font-bold text-[#8a96ad]">Takvim verileri yükleniyor...</p> : null}
