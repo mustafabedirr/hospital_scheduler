@@ -53,15 +53,7 @@ type RequestModalState = {
   note: string;
 };
 
-const allShiftTypes: Array<CalendarEvent["type"]> = [
-  "mesai",
-  "nobet",
-  "izin",
-  "dinlenme",
-  "tatil",
-  "talep",
-  "bloklu",
-];
+const allShiftTypes: Array<CalendarEvent["type"]> = ["mesai", "nobet", "izin", "dinlenme", "tatil"];
 const CALENDAR_NOTICE_STORAGE_KEY = "calendar-request-flow-notice-dismissed";
 
 const requestTypeMeta: Record<
@@ -89,12 +81,6 @@ const requestStatusLabel: Record<AvailabilityRequestRow["approvalStatus"], strin
   pending: "Beklemede",
   approved: "Onaylandı",
   rejected: "Reddedildi",
-};
-
-const requestChipLabel: Record<AvailabilityRequestType, string> = {
-  leave: "İzin",
-  unavailable: "Uygun Değil",
-  preferred_off: "Tercihli Boş Gün",
 };
 
 function normalizeDate(date: Date) {
@@ -196,7 +182,6 @@ export default function CalendarPage() {
   const [activeTypes, setActiveTypes] = useState<Array<CalendarEvent["type"]>>(allShiftTypes);
   const [requestModal, setRequestModal] = useState<RequestModalState | null>(null);
   const [requestSaving, setRequestSaving] = useState(false);
-  const [cancelingRequestId, setCancelingRequestId] = useState<number | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [requestSuccess, setRequestSuccess] = useState<string | null>(null);
   const [showCalendarNotice, setShowCalendarNotice] = useState(true);
@@ -254,11 +239,9 @@ export default function CalendarPage() {
         if (request.approvalStatus === "rejected") return [];
 
         const requestType = request.requestType as AvailabilityRequestType;
-        const requestLabel = requestChipLabel[requestType] || request.requestType;
+        const requestLabel = requestTypeMeta[requestType]?.label || request.requestType;
         const statusLabel = request.approvalStatus === "approved" ? "Onaylandı" : "Onay bekliyor";
         const eventType: CalendarEvent["type"] = request.approvalStatus === "approved" ? "bloklu" : "talep";
-        if (!activeTypes.includes(eventType)) return [];
-
         const title = request.approvalStatus === "approved" ? `Bloklu: ${requestLabel}` : `${requestLabel} Talebi`;
 
         return getDateKeysInRange(request.startDate, request.endDate).map((date) => ({
@@ -271,7 +254,7 @@ export default function CalendarPage() {
           departmentName: request.shiftTypeName || "Tüm vardiyalar",
         }));
       }),
-    [activeTypes, requests]
+    [requests]
   );
 
   const calendarEvents = useMemo(
@@ -376,21 +359,6 @@ export default function CalendarPage() {
     }
   };
 
-  const cancelRequest = async (requestId: number) => {
-    setCancelingRequestId(requestId);
-    setRequestSuccess(null);
-    setError(null);
-    try {
-      await apiClient.delete(`/availability-requests/${requestId}/`);
-      setRequests((current) => current.filter((request) => request.id !== requestId));
-      setRequestSuccess("Talep iptal edildi.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Talep iptal edilemedi.");
-    } finally {
-      setCancelingRequestId(null);
-    }
-  };
-
   const closeCalendarNotice = (hidePermanently = false) => {
     if (hidePermanently) {
       window.localStorage.setItem(CALENDAR_NOTICE_STORAGE_KEY, "true");
@@ -417,8 +385,6 @@ export default function CalendarPage() {
                 { value: "izin", label: "İzin", active: activeTypes.includes("izin"), onToggle: () => toggleType("izin") },
                 { value: "tatil", label: "Resmi Tatil", active: activeTypes.includes("tatil"), onToggle: () => toggleType("tatil") },
                 { value: "dinlenme", label: "Dinlenme", active: activeTypes.includes("dinlenme"), onToggle: () => toggleType("dinlenme") },
-                { value: "talep", label: "Talep", active: activeTypes.includes("talep"), onToggle: () => toggleType("talep") },
-                { value: "bloklu", label: "Bloklu", active: activeTypes.includes("bloklu"), onToggle: () => toggleType("bloklu") },
               ]}
             />
             {error ? <div className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{error}</div> : null}
@@ -522,17 +488,6 @@ export default function CalendarPage() {
                         <p className="m-0 text-[11px] font-bold text-[#8a96ad]">
                           Oluşturulma: {formatCreatedAt(request.created_at)}
                         </p>
-                        {request.approvalStatus === "pending" ? (
-                          <button
-                            type="button"
-                            disabled={cancelingRequestId === request.id}
-                            onClick={() => void cancelRequest(request.id)}
-                            className="mt-1 inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-red-100 bg-red-50 px-2 text-[11px] font-black text-red-600 transition hover:-translate-y-0.5 hover:border-red-200 hover:bg-red-100 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                            {cancelingRequestId === request.id ? "İptal ediliyor..." : "Talebi İptal Et"}
-                          </button>
-                        ) : null}
                       </article>
                     ))
                   )}
