@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { LogOut, ShieldCheck, X } from "lucide-react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { apiClient } from "@/lib/api";
@@ -30,6 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const setUnreadCount = useUiStore((state) => state.setUnreadCount);
   const [showDashboardLoading, setShowDashboardLoading] = useState(false);
   const [showLogoutLoading, setShowLogoutLoading] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [isAuthorizing, setIsAuthorizing] = useState(true);
   const isLogoutInFlight = useRef(false);
@@ -203,6 +205,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         document.cookie = "hwm_session=; Path=/; Max-Age=0; SameSite=Lax";
         setShowLogoutLoading(false);
         isLogoutInFlight.current = false;
+        setShowLogoutConfirm(false);
         setCurrentUser(null);
         router.replace("/login");
         router.refresh();
@@ -248,7 +251,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     >
       {/* ── SIDEBAR ── */}
       <Sidebar
-        onLogout={handleLogout}
+        onLogout={() => setShowLogoutConfirm(true)}
         isLoggingOut={showLogoutLoading}
         user={currentUser}
       />
@@ -295,6 +298,135 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="dashboard-loading-meta">Operasyon verileri senkronize ediliyor</div>
           </div>
+        </div>
+      )}
+
+      {showLogoutConfirm && (
+        <div
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !showLogoutLoading) {
+              setShowLogoutConfirm(false);
+            }
+          }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 95,
+            display: "grid",
+            placeItems: "center",
+            padding: 20,
+            background: "rgba(15,23,42,0.34)",
+            backdropFilter: "blur(10px)",
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="logout-confirm-title"
+            style={{
+              width: "min(420px, 100%)",
+              border: "1px solid rgba(219,229,246,0.96)",
+              borderRadius: 24,
+              background: "linear-gradient(180deg,#ffffff 0%,#f8fbff 100%)",
+              boxShadow: "0 28px 70px rgba(15,23,42,0.24)",
+              padding: 20,
+              fontFamily: "'Inter', 'Segoe UI', sans-serif",
+              color: "#0f172a",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
+              <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+                <span
+                  style={{
+                    display: "grid",
+                    placeItems: "center",
+                    width: 48,
+                    height: 48,
+                    borderRadius: 18,
+                    background: "#eef4ff",
+                    color: "#3B5BDB",
+                    boxShadow: "inset 0 0 0 1px rgba(59,91,219,0.12)",
+                  }}
+                >
+                  <ShieldCheck size={24} />
+                </span>
+                <div>
+                  <h2 id="logout-confirm-title" style={{ margin: 0, fontSize: 19, fontWeight: 900, letterSpacing: "-0.01em" }}>
+                    Çıkış yapmak istediğinize emin misiniz?
+                  </h2>
+                  <p style={{ margin: "6px 0 0", color: "#64748b", fontSize: 13, fontWeight: 700, lineHeight: 1.5 }}>
+                    Oturumunuz güvenli şekilde sonlandırılacak ve giriş sayfasına yönlendirileceksiniz.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={showLogoutLoading}
+                onClick={() => setShowLogoutConfirm(false)}
+                aria-label="Kapat"
+                style={{
+                  display: "grid",
+                  placeItems: "center",
+                  width: 34,
+                  height: 34,
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 12,
+                  background: "#ffffff",
+                  color: "#64748b",
+                  cursor: showLogoutLoading ? "not-allowed" : "pointer",
+                  transition: "background 160ms ease, transform 160ms ease",
+                }}
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 22 }}>
+              <button
+                type="button"
+                disabled={showLogoutLoading}
+                onClick={() => setShowLogoutConfirm(false)}
+                style={{
+                  minHeight: 44,
+                  border: "1px solid #dbe5f6",
+                  borderRadius: 14,
+                  background: "#ffffff",
+                  color: "#475569",
+                  fontSize: 13,
+                  fontWeight: 900,
+                  cursor: showLogoutLoading ? "not-allowed" : "pointer",
+                  transition: "background 160ms ease, transform 160ms ease, box-shadow 160ms ease",
+                }}
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                disabled={showLogoutLoading}
+                onClick={handleLogout}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  minHeight: 44,
+                  border: 0,
+                  borderRadius: 14,
+                  background: "#3B5BDB",
+                  color: "#ffffff",
+                  fontSize: 13,
+                  fontWeight: 900,
+                  cursor: showLogoutLoading ? "wait" : "pointer",
+                  boxShadow: "0 14px 28px rgba(59,91,219,0.24)",
+                  transition: "background 160ms ease, transform 160ms ease, box-shadow 160ms ease",
+                }}
+              >
+                <LogOut size={16} />
+                {showLogoutLoading ? "Çıkış yapılıyor..." : "Çıkış Yap"}
+              </button>
+            </div>
+          </section>
         </div>
       )}
 
