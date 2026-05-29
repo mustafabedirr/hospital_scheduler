@@ -32,6 +32,20 @@ const iconClass: Record<ShiftType, LucideIcon> = {
   bloklu: LockKeyhole,
 };
 
+function shortenHolidayTitle(title: string) {
+  const normalized = title.toLocaleLowerCase("tr-TR");
+  if (normalized.includes("ramazan")) return "Ramazan Bayramı";
+  if (normalized.includes("kurban")) return "Kurban Bayramı";
+  if (normalized.includes("ulusal egemenlik")) return "23 Nisan";
+  if (normalized.includes("gençlik") || normalized.includes("genclik")) return "19 Mayıs";
+  if (normalized.includes("demokrasi")) return "15 Temmuz";
+  if (normalized.includes("zafer")) return "30 Ağustos";
+  if (normalized.includes("cumhuriyet")) return "29 Ekim";
+  if (normalized.includes("emek")) return "1 Mayıs";
+  if (normalized.includes("yılbaşı") || normalized.includes("yilbasi")) return "Yılbaşı";
+  return title.length > 18 ? "Resmi Tatil" : title;
+}
+
 export function ShiftEventChip({
   title,
   type,
@@ -42,6 +56,7 @@ export function ShiftEventChip({
 }: ShiftEventChipProps) {
   const Icon = iconClass[type];
   const timeLabel = startTime && endTime ? `${startTime} - ${endTime}` : startTime;
+  const displayTitle = compact && type === "tatil" ? shortenHolidayTitle(title) : title;
 
   return (
     <button
@@ -50,13 +65,14 @@ export function ShiftEventChip({
         event.stopPropagation();
         onClick?.();
       }}
-      className={`group flex w-full items-center gap-2 rounded-[10px] border px-2 text-left text-[11px] font-extrabold leading-tight transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_18px_rgba(15,23,42,0.08)] active:translate-y-0 ${toneClass[type]} ${
+      title={title}
+      className={`group flex w-full min-w-0 max-w-full items-center gap-1.5 overflow-hidden rounded-[10px] border px-2 text-left text-[11px] font-extrabold leading-tight transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_18px_rgba(15,23,42,0.08)] active:translate-y-0 ${toneClass[type]} ${
         compact ? "min-h-8 py-1" : "min-h-10 py-1.5"
       }`}
     >
       <Icon className="h-3.5 w-3.5 shrink-0 transition group-hover:scale-110" />
-      <span className="min-w-0">
-        <span className="block truncate">{title}</span>
+      <span className="min-w-0 flex-1 overflow-hidden">
+        <span className="block max-w-full truncate">{displayTitle}</span>
         {timeLabel ? <span className="block truncate font-bold opacity-80">{timeLabel}</span> : null}
       </span>
     </button>
