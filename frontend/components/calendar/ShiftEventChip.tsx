@@ -32,6 +32,15 @@ const iconClass: Record<ShiftType, LucideIcon> = {
   bloklu: LockKeyhole,
 };
 
+const compactTitleMap: Record<string, string> = {
+  "Uygun Değil Talebi": "Uyg. değil talebi",
+  "Tercihli Boş Gün Talebi": "Boş gün talebi",
+  "Bloklu: Uygun Değil": "Bloklu uyg.",
+  "Bloklu: Tercihli Boş Gün": "Bloklu boş gün",
+  "Bloklu: İzin": "Bloklu izin",
+  "Resmi Tatil": "Tatil",
+};
+
 export function ShiftEventChip({
   title,
   type,
@@ -42,7 +51,7 @@ export function ShiftEventChip({
 }: ShiftEventChipProps) {
   const Icon = iconClass[type];
   const timeLabel = startTime && endTime ? `${startTime} - ${endTime}` : startTime;
-  const displayTitle = compact && type === "tatil" ? "Tatil" : title;
+  const displayTitle = compact ? compactTitleMap[title] ?? title : title;
 
   return (
     <button
