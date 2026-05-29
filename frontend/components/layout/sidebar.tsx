@@ -18,7 +18,6 @@ import {
   Settings,
   Sparkles,
   Users,
-  PlaneTakeoff,
   Store,
   ChevronRight,
 } from "lucide-react";
@@ -28,7 +27,6 @@ import { useUiStore } from "@/store/ui-store";
 const generalLinks = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, managerOnly: false },
   { href: "/approvals", label: "Onaylar", icon: ClipboardCheck, managerOnly: false },
-  { href: "/my-availability", label: "İzin/Uygunluk", icon: PlaneTakeoff, managerOnly: false },
   { href: "/shifts", label: "Vardiyalar", icon: ListChecks, managerOnly: true },
   { href: "/staff", label: "Personel", icon: Users, managerOnly: true },
   { href: "/auto-schedule", label: "Otomatik Liste", icon: Sparkles, managerOnly: true },
@@ -70,8 +68,7 @@ export function Sidebar({ onLogout, isLoggingOut = false, user = null }: Sidebar
   const visibleGeneralLinks = generalLinks.filter(
     (link) =>
       (!link.managerOnly || hasManagerAccess) &&
-      !(!hasManagerAccess && link.href === "/approvals") &&
-      !(hasManagerAccess && link.href === "/my-availability")
+      !(!hasManagerAccess && link.href === "/approvals")
   );
   const visibleUserLinks = userLinks.filter(
     (link) => !link.managerOnly || hasManagerAccess

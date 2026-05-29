@@ -10,6 +10,7 @@ export type CalendarEvent = {
   date: string;
   title: string;
   type: ShiftType;
+  shiftTypeId?: number | null;
   startTime?: string;
   endTime?: string;
   departmentName?: string;
@@ -23,7 +24,7 @@ export type WorkCalendarProps = {
   selectedDates?: string[];
   onDateSelect?: (date: string) => void;
   onEventClick?: (event: CalendarEvent) => void;
-  onCreateRequestFromDate?: (date: string) => void;
+  onCreateRequestFromDate?: (date: string, event?: CalendarEvent) => void;
 };
 
 const weekdays = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
@@ -51,7 +52,7 @@ function getMonthCells(month: Date) {
 }
 
 function getWeekCells(month: Date) {
-  const focusDate = new Date(month.getFullYear(), month.getMonth(), 1);
+  const focusDate = new Date(month);
   const mondayOffset = (focusDate.getDay() + 6) % 7;
   const start = new Date(focusDate);
   start.setDate(focusDate.getDate() - mondayOffset);
@@ -111,7 +112,10 @@ export function WorkCalendar({
     if (firstEvent) {
       setActiveEventId(firstEvent.id);
       onEventClick?.(firstEvent);
+      return;
     }
+
+    onCreateRequestFromDate?.(dateKey);
   };
 
   const handleEventClick = (event: CalendarEvent) => {
@@ -149,7 +153,7 @@ export function WorkCalendar({
               onDateClick={handleDateClick}
               onEventClick={handleEventClick}
               onClosePopover={() => setActiveEventId(null)}
-              onCreateRequestFromDate={(dateValue) => onCreateRequestFromDate?.(dateValue)}
+              onCreateRequestFromDate={(dateValue, event) => onCreateRequestFromDate?.(dateValue, event)}
             />
           );
         })}
@@ -159,6 +163,7 @@ export function WorkCalendar({
         <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-violet-600" />Nöbet</span>
         <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-orange-500" />İzin</span>
         <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-slate-300" />Dinlenme</span>
+        <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-red-500" />Resmi tatil</span>
         <span className="ml-auto text-[#8a96ad]">
           {mode === "view"
             ? "Günlere tıklayarak vardiya detaylarını görüntüleyebilir veya talep oluşturabilirsiniz."

@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Ban, Check } from "lucide-react";
 import { DayDetailPopover } from "./DayDetailPopover";
 import { ShiftEventChip } from "./ShiftEventChip";
 import type { CalendarEvent, WorkCalendarMode } from "./WorkCalendar";
@@ -14,7 +14,7 @@ type CalendarDayCellProps = {
   onDateClick: (dateKey: string) => void;
   onEventClick: (event: CalendarEvent) => void;
   onClosePopover: () => void;
-  onCreateRequestFromDate: (date: string) => void;
+  onCreateRequestFromDate: (date: string, event?: CalendarEvent) => void;
 };
 
 function formatPopoverDate(dateKey: string) {
@@ -41,16 +41,21 @@ export function CalendarDayCell({
 }: CalendarDayCellProps) {
   const visibleEvents = events.slice(0, 2);
   const overflowCount = Math.max(events.length - visibleEvents.length, 0);
+  const isEmptyViewCell = mode === "view" && events.length === 0 && inMonth;
+  const handleCellRequest = () => {
+    if (mode === "view" && events.length === 0 && !inMonth) return;
+    onDateClick(dateKey);
+  };
 
   return (
     <div
       role="button"
       tabIndex={0}
-      onClick={() => onDateClick(dateKey)}
+      onClick={handleCellRequest}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          onDateClick(dateKey);
+          handleCellRequest();
         }
       }}
       className={`relative flex min-h-0 flex-col border-r border-t border-[#e5ecf6] p-2 text-left transition duration-200 ${
@@ -58,7 +63,9 @@ export function CalendarDayCell({
       } ${
         mode === "request-selection"
           ? "hover:bg-blue-50/60 hover:shadow-[inset_0_0_0_1px_rgba(37,99,235,0.18)]"
-          : "hover:bg-[#fbfdff]"
+          : isEmptyViewCell
+            ? "group cursor-pointer hover:bg-red-50/40 hover:shadow-[inset_0_0_0_1px_rgba(239,68,68,0.18)]"
+            : "hover:bg-[#fbfdff]"
       } ${selected ? "bg-blue-50 shadow-[inset_0_0_0_2px_rgba(37,99,235,0.72)]" : ""}`}
     >
       <span className="mb-2 flex items-center justify-between">
@@ -90,6 +97,14 @@ export function CalendarDayCell({
           </span>
         ) : null}
       </span>
+
+      {isEmptyViewCell ? (
+        <span className="pointer-events-none absolute inset-0 grid place-items-center opacity-0 transition duration-200 group-hover:opacity-100">
+          <span className="grid h-10 w-10 place-items-center rounded-full border border-red-100 bg-white/90 text-red-500 shadow-[0_14px_30px_rgba(239,68,68,0.16)] transition duration-300 group-hover:scale-110 group-hover:animate-pulse">
+            <Ban className="h-5 w-5" />
+          </span>
+        </span>
+      ) : null}
 
       {activeEvent ? (
         <DayDetailPopover

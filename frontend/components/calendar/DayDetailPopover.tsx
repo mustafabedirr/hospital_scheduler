@@ -5,7 +5,7 @@ type DayDetailPopoverProps = {
   event: CalendarEvent;
   dateLabel: string;
   onClose: () => void;
-  onCreateRequest: (date: string) => void;
+  onCreateRequest: (date: string, event?: CalendarEvent) => void;
 };
 
 const typeLabel: Record<CalendarEvent["type"], string> = {
@@ -13,6 +13,7 @@ const typeLabel: Record<CalendarEvent["type"], string> = {
   nobet: "Nöbet",
   izin: "İzin",
   dinlenme: "Dinlenme",
+  tatil: "Resmi Tatil",
 };
 
 export function DayDetailPopover({
@@ -61,7 +62,7 @@ export function DayDetailPopover({
         </button>
         <button
           type="button"
-          onClick={() => onCreateRequest(event.date)}
+          onClick={() => onCreateRequest(event.date, event)}
           className="flex h-9 items-center justify-between rounded-xl px-2.5 text-xs font-black text-blue-700 transition hover:bg-blue-50 active:scale-[0.98]"
         >
           <span className="inline-flex items-center gap-2">

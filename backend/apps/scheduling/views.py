@@ -852,6 +852,7 @@ class StaffScheduleEventsView(APIView):
                     "extendedProps": {
                         "kind": "assignment",
                         "department": assignment.department.name,
+                        "shiftTypeId": assignment.shift_type_id,
                         "shiftType": assignment.shift_type.name,
                         "status": assignment.status,
                         "notes": assignment.notes or "",
