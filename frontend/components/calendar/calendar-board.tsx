@@ -754,14 +754,7 @@ export function CalendarBoard() {
   const renderEventContent = useCallback((arg: EventContentArg) => {
     const props = arg.event.extendedProps as CalendarEventProps;
     if ((props.kind || "assignment") === "holiday") {
-      return (
-        <div className={styles.holidayEventChip}>
-          <span className={styles.eventStaffName}>{props.label || arg.event.title}</span>
-          <span className={`${styles.eventBadge} ${styles.eventBadgeHoliday}`} title="Resmi tatil">
-            T
-          </span>
-        </div>
-      );
+      return <div className={styles.holidayEventChip}>{props.label || arg.event.title}</div>;
     }
 
     return (
