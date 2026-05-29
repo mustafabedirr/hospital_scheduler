@@ -1,0 +1,138 @@
+import { useMemo, useState } from "react";
+import { CalendarDayCell } from "./CalendarDayCell";
+import type { ShiftType } from "./ShiftEventChip";
+
+export type WorkCalendarMode = "view" | "request-selection";
+
+export type CalendarEvent = {
+  id: string;
+  date: string;
+  title: string;
+  type: ShiftType;
+  startTime?: string;
+  endTime?: string;
+  departmentName?: string;
+};
+
+export type WorkCalendarProps = {
+  mode: WorkCalendarMode;
+  month: Date;
+  events: CalendarEvent[];
+  selectedDates?: string[];
+  onDateSelect?: (date: string) => void;
+  onEventClick?: (event: CalendarEvent) => void;
+  onCreateRequestFromDate?: (date: string) => void;
+};
+
+const weekdays = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+
+function toDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = `${date.getMonth() + 1}`.padStart(2, "0");
+  const day = `${date.getDate()}`.padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function getMonthCells(month: Date) {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1);
+  const mondayOffset = (first.getDay() + 6) % 7;
+  const start = new Date(first);
+  start.setDate(first.getDate() - mondayOffset);
+
+  return Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    return date;
+  });
+}
+
+export function WorkCalendar({
+  mode,
+  month,
+  events,
+  selectedDates = [],
+  onDateSelect,
+  onEventClick,
+  onCreateRequestFromDate,
+}: WorkCalendarProps) {
+  const [activeEventId, setActiveEventId] = useState<string | null>(null);
+
+  const groupedEvents = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+    for (const event of events) {
+      const list = map.get(event.date) ?? [];
+      list.push(event);
+      map.set(event.date, list);
+    }
+    return map;
+  }, [events]);
+
+  const cells = useMemo(() => getMonthCells(month), [month]);
+
+  const handleDateClick = (dateKey: string) => {
+    if (mode === "request-selection") {
+      onDateSelect?.(dateKey);
+      return;
+    }
+
+    const firstEvent = groupedEvents.get(dateKey)?.[0];
+    if (firstEvent) {
+      setActiveEventId(firstEvent.id);
+      onEventClick?.(firstEvent);
+    }
+  };
+
+  const handleEventClick = (event: CalendarEvent) => {
+    if (mode === "view") {
+      setActiveEventId(event.id);
+      onEventClick?.(event);
+    }
+  };
+
+  return (
+    <div className="overflow-hidden rounded-[18px] border border-[#dfe7f4] bg-white">
+      <div className="grid grid-cols-7 border-b border-[#dfe7f4] bg-[#fbfdff]">
+        {weekdays.map((day) => (
+          <div key={day} className="h-9 border-r border-[#e5ecf6] text-center text-xs font-black leading-9 text-[#52617d] last:border-r-0">
+            {day}
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7">
+        {cells.map((date) => {
+          const dateKey = toDateKey(date);
+          const dayEvents = groupedEvents.get(dateKey) ?? [];
+          const activeEvent = dayEvents.find((event) => event.id === activeEventId) ?? null;
+
+          return (
+            <CalendarDayCell
+              key={dateKey}
+              date={date}
+              dateKey={dateKey}
+              inMonth={date.getMonth() === month.getMonth()}
+              mode={mode}
+              events={dayEvents}
+              selected={selectedDates.includes(dateKey)}
+              activeEvent={activeEvent}
+              onDateClick={handleDateClick}
+              onEventClick={handleEventClick}
+              onClosePopover={() => setActiveEventId(null)}
+              onCreateRequestFromDate={(dateValue) => onCreateRequestFromDate?.(dateValue)}
+            />
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center gap-5 border-t border-[#e5ecf6] bg-[#fbfdff] px-4 py-3 text-xs font-bold text-[#63708a]">
+        <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />Mesai</span>
+        <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-violet-600" />Nöbet</span>
+        <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-orange-500" />İzin</span>
+        <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-slate-300" />Dinlenme</span>
+        <span className="ml-auto text-[#8a96ad]">
+          {mode === "view"
+            ? "Günlere tıklayarak vardiya detaylarını görüntüleyebilir veya talep oluşturabilirsiniz."
+            : `${selectedDates.length} gün seçildi`}
+        </span>
+      </div>
+    </div>
+  );
+}

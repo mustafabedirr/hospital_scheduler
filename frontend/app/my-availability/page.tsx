@@ -1,13 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Info, Search } from "lucide-react";
+import {
+  AvailabilityRequestPanel,
+  type AvailabilityRequestDraft,
+  type ShiftScope,
+} from "@/components/availability/AvailabilityRequestPanel";
+import { RequestHistoryPanel } from "@/components/availability/RequestHistoryPanel";
+import type { RequestHistoryItem } from "@/components/availability/RequestHistoryCard";
+import { CalendarToolbar, type CalendarView } from "@/components/calendar/CalendarToolbar";
+import { WorkCalendar, type CalendarEvent } from "@/components/calendar/WorkCalendar";
+import { Surface } from "@/components/ui/Surface";
 import { apiClient } from "@/lib/api";
 import { getMe } from "@/lib/auth";
-import {
-  AvailabilityMonthBoard,
-  type AvailabilityDayState,
-} from "@/components/calendar/availability-month-board";
-import { CompactRequestForm } from "@/components/forms/compact-request-form";
 
 type ShiftTypeOption = {
   id: number;
@@ -27,7 +33,7 @@ type AvailabilityRequestRow = {
   created_at: string;
 };
 
-type CalendarEvent = {
+type ApiCalendarEvent = {
   start: string;
   title?: string;
   extendedProps?: {
@@ -47,6 +53,14 @@ const requestTypeLabel: Record<string, string> = {
   preferred_off: "Tercihli Boş Gün",
 };
 
+function normalizeDate(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function isDateKey(value: string | null): value is string {
+  return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
+}
+
 function formatDateLabel(dateStr: string) {
   return new Date(`${dateStr}T12:00:00`).toLocaleDateString("tr-TR", {
     day: "numeric",
@@ -61,18 +75,86 @@ function formatDateRange(startDate: string, endDate: string) {
   return startDate === endDate ? start : `${start} - ${end}`;
 }
 
+function formatCreatedAt(value: string) {
+  if (!value) return "-";
+  return new Date(value).toLocaleString("tr-TR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function splitHours(hours?: string) {
+  if (!hours) return {};
+  const [startTime, endTime] = hours.split("-").map((part) => part.trim());
+  return { startTime, endTime };
+}
+
+function resolveShiftType(event: ApiCalendarEvent): CalendarEvent["type"] {
+  const props = event.extendedProps;
+  const label = `${props?.availabilityStatus ?? ""} ${props?.shift_type ?? ""} ${props?.label ?? ""} ${event.title ?? ""}`.toLocaleLowerCase("tr-TR");
+
+  if (label.includes("izin") || label.includes("leave")) return "izin";
+  if (label.includes("nöbet") || label.includes("nobet") || label.includes("gece")) return "nobet";
+  if (label.includes("dinlen") || label.includes("boş") || label.includes("bos")) return "dinlenme";
+  return "mesai";
+}
+
+function mapCalendarEvent(event: ApiCalendarEvent, index: number): CalendarEvent | null {
+  const date = event.start?.slice(0, 10);
+  if (!date) return null;
+
+  const props = event.extendedProps;
+  const type = resolveShiftType(event);
+  const fallbackTitle = type === "nobet" ? "Nöbet" : type === "izin" ? "İzin" : type === "dinlenme" ? "Dinlenme" : "Mesai";
+  const { startTime, endTime } = splitHours(props?.hours);
+
+  return {
+    id: `${date}-${index}-${event.title ?? props?.label ?? fallbackTitle}`,
+    date,
+    title: props?.shift_type || props?.label || event.title || fallbackTitle,
+    type,
+    startTime,
+    endTime,
+    departmentName: props?.department,
+  };
+}
+
+function findShiftTypeId(shiftTypes: ShiftTypeOption[], scope: ShiftScope) {
+  if (scope === "all") return null;
+
+  const keywords: Record<Exclude<ShiftScope, "all">, string[]> = {
+    mesai: ["mesai", "gündüz", "gunduz"],
+    nobet: ["nöbet", "nobet", "gece"],
+    gunduz: ["gündüz", "gunduz", "mesai"],
+    gece: ["gece", "nöbet", "nobet"],
+  };
+
+  const match = shiftTypes.find((shiftType) => {
+    const name = shiftType.name.toLocaleLowerCase("tr-TR");
+    return keywords[scope].some((keyword) => name.includes(keyword));
+  });
+
+  return match?.id ?? null;
+}
+
 export default function MyAvailabilityPage() {
+  const [month, setMonth] = useState(() => normalizeDate(new Date()));
+  const [view, setView] = useState<CalendarView>("month");
   const [requests, setRequests] = useState<AvailabilityRequestRow[]>([]);
   const [shiftTypes, setShiftTypes] = useState<ShiftTypeOption[]>([]);
-  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedDates, setSelectedDates] = useState<string[]>([]);
-  const [form, setForm] = useState({
-    requestType: "leave" as "leave" | "unavailable" | "preferred_off",
-    shiftTypeId: "",
-    notes: "",
+  const [success, setSuccess] = useState<string | null>(null);
+  const [draft, setDraft] = useState<AvailabilityRequestDraft>({
+    requestType: "leave",
+    selectedDates: [],
+    shiftScope: "all",
+    note: "",
   });
 
   const loadPage = useCallback(async () => {
@@ -80,9 +162,7 @@ export default function MyAvailabilityPage() {
     try {
       const me = await getMe();
       const [requestResponse, shiftTypeResponse] = await Promise.all([
-        apiClient.get<{ availabilityRequests: AvailabilityRequestRow[] }>(
-          "/availability-requests/"
-        ),
+        apiClient.get<{ availabilityRequests: AvailabilityRequestRow[] }>("/availability-requests/"),
         apiClient.get<{ shiftTypes: ShiftTypeOption[] }>("/shift-types/"),
       ]);
 
@@ -90,12 +170,12 @@ export default function MyAvailabilityPage() {
       setShiftTypes(shiftTypeResponse.shiftTypes);
 
       if (me.user.staffProfileId) {
-        const eventsResponse = await apiClient.get<{ events: CalendarEvent[] }>(
+        const eventsResponse = await apiClient.get<{ events: ApiCalendarEvent[] }>(
           `/staff-calendar/events/?staffProfileId=${me.user.staffProfileId}`
         );
-        setCalendarEvents(eventsResponse.events);
+        setEvents(eventsResponse.events.map(mapCalendarEvent).filter((item): item is CalendarEvent => Boolean(item)));
       } else {
-        setCalendarEvents([]);
+        setEvents([]);
       }
 
       setError(null);
@@ -110,97 +190,76 @@ export default function MyAvailabilityPage() {
     void loadPage();
   }, [loadPage]);
 
-  const dayStateMap = useMemo(() => {
-    const map = new Map<string, AvailabilityDayState>();
+  useEffect(() => {
+    const date = new URLSearchParams(window.location.search).get("date");
+    if (!isDateKey(date)) return;
 
-    for (const event of calendarEvents) {
-      const dateKey = event.start?.slice(0, 10);
-      if (!dateKey) continue;
-
-      const kind = event.extendedProps?.kind;
-      const availabilityStatus = event.extendedProps?.availabilityStatus;
-
-      if (kind === "availability") {
-        if (availabilityStatus === "leave" || availabilityStatus === "unavailable") {
-          map.set(dateKey, {
-            tone: "leave",
-            title: event.extendedProps?.label || event.title || "İzin",
-            note: event.extendedProps?.note || "",
-          });
-        } else if (availabilityStatus === "preferred_off") {
-          map.set(dateKey, {
-            tone: "preferred",
-            title: event.extendedProps?.label || event.title || "Tercihli Boş Gün",
-            note: event.extendedProps?.note || "",
-          });
-        }
-      } else if (kind === "assignment" && !map.has(dateKey)) {
-        map.set(dateKey, {
-          tone: "assignment",
-          title: event.extendedProps?.shift_type || event.title || "Planlı Vardiya",
-          note: event.extendedProps?.hours || "",
-        });
-      }
-    }
-
-    for (const request of requests) {
-      if (request.approvalStatus !== "pending") continue;
-
-      let current = new Date(`${request.startDate}T12:00:00`);
-      const end = new Date(`${request.endDate}T12:00:00`);
-
-      while (current <= end) {
-        const key = current.toISOString().slice(0, 10);
-        map.set(key, {
-          tone: "pending",
-          title: `${requestTypeLabel[request.requestType] || request.requestType} Bekliyor`,
-          note: request.shiftTypeName || "Tüm vardiyalar",
-        });
-        current.setDate(current.getDate() + 1);
-      }
-    }
-
-    return map;
-  }, [calendarEvents, requests]);
-
-  const selectedDateLabel = useMemo(() => {
-    if (selectedDates.length === 0) {
-      return "Takvimden bir veya birden fazla gün seç";
-    }
-
-    return selectedDates.map((item) => formatDateLabel(item)).join(", ");
-  }, [selectedDates]);
-
-  const handleDateToggle = useCallback((dateValue: string) => {
-    setSelectedDates((previous) =>
-      previous.includes(dateValue)
-        ? previous.filter((item) => item !== dateValue)
-        : [...previous, dateValue].sort()
+    setDraft((current) =>
+      current.selectedDates.includes(date)
+        ? current
+        : { ...current, selectedDates: [...current.selectedDates, date].sort() }
     );
+    setMonth(normalizeDate(new Date(`${date}T12:00:00`)));
   }, []);
 
+  const historyItems = useMemo<RequestHistoryItem[]>(
+    () =>
+      requests.map((request) => ({
+        id: request.id,
+        dateLabel: formatDateRange(request.startDate, request.endDate),
+        timeLabel: request.shiftTypeName || "Tüm Vardiyalar",
+        requestTypeLabel: requestTypeLabel[request.requestType] || request.requestType,
+        createdAtLabel: formatCreatedAt(request.created_at),
+        status: request.approvalStatus,
+      })),
+    [requests]
+  );
+
+  const toggleDate = (date: string) => {
+    setSuccess(null);
+    setDraft((current) => ({
+      ...current,
+      selectedDates: current.selectedDates.includes(date)
+        ? current.selectedDates.filter((item) => item !== date)
+        : [...current.selectedDates, date].sort(),
+    }));
+  };
+
+  const clearDraft = () => {
+    setDraft({
+      requestType: "leave",
+      selectedDates: [],
+      shiftScope: "all",
+      note: "",
+    });
+    setError(null);
+    setSuccess(null);
+  };
+
   const handleSubmit = async () => {
-    if (selectedDates.length === 0) {
-      setError("Lütfen en az bir gün seç.");
+    if (draft.selectedDates.length === 0) {
+      setError("Lütfen en az bir gün seçin.");
       return;
     }
 
     setSaving(true);
+    setSuccess(null);
     try {
       await apiClient.post("/availability-requests/", {
-        startDate: selectedDates[0],
-        endDate: selectedDates[selectedDates.length - 1],
-        requestType: form.requestType,
-        shiftTypeId: form.shiftTypeId ? Number(form.shiftTypeId) : null,
-        notes: form.notes.trim(),
+        startDate: draft.selectedDates[0],
+        endDate: draft.selectedDates[draft.selectedDates.length - 1],
+        requestType: draft.requestType,
+        shiftTypeId: findShiftTypeId(shiftTypes, draft.shiftScope),
+        notes: draft.note.trim(),
       });
 
-      setSelectedDates([]);
-      setForm({
+      setDraft({
         requestType: "leave",
-        shiftTypeId: "",
-        notes: "",
+        selectedDates: [],
+        shiftScope: "all",
+        note: "",
       });
+      setSuccess("Talebiniz başarıyla oluşturuldu.");
       await loadPage();
       setError(null);
     } catch (err) {
@@ -211,247 +270,69 @@ export default function MyAvailabilityPage() {
   };
 
   return (
-    <main style={styles.main}>
-      <div style={styles.pageWrap}>
-        <section style={styles.layout}>
-          <section style={styles.availabilityPanel}>
-            <AvailabilityMonthBoard
-              selectedDates={selectedDates}
-              dayStateMap={dayStateMap}
-              onDateToggle={handleDateToggle}
+    <main className="min-h-full overflow-auto bg-[#f5f7fb] px-5 py-5 font-sans text-[#0d1b4c]">
+      <div className="mx-auto grid max-w-[1500px] gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="m-0 text-2xl font-black tracking-tight">İzin & Uygunluk Taleplerim</h1>
+            <p className="m-0 mt-1 text-sm font-bold text-[#52617d]">
+              İzin, uygunluk ve tercihli boş gün taleplerinizi oluşturabilir ve geçmiş taleplerinizi takip edebilirsiniz.
+            </p>
+          </div>
+          <label className="hidden h-11 min-w-[300px] items-center gap-2 rounded-2xl border border-[#dfe7f4] bg-white px-3 text-sm text-[#8a96ad] shadow-[0_10px_24px_rgba(15,23,42,0.04)] md:flex">
+            <Search className="h-4 w-4" />
+            <input
+              className="min-w-0 flex-1 bg-transparent text-sm font-bold outline-none placeholder:text-[#8a96ad]"
+              placeholder="Talep veya tarih ara..."
             />
-          </section>
+          </label>
+        </header>
 
-          <section style={styles.rightRail}>
-            <CompactRequestForm
-              requestType={form.requestType}
-              shiftTypeId={form.shiftTypeId}
-              notes={form.notes}
-              selectedDates={selectedDates}
-              selectedDateLabel={selectedDateLabel}
-              shiftTypes={shiftTypes}
+        <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_620px]">
+          <Surface className="grid gap-3 p-4">
+            <CalendarToolbar
+              month={month}
+              view={view}
+              onPrev={() => setMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}
+              onNext={() => setMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}
+              onToday={() => setMonth(normalizeDate(new Date()))}
+              onViewChange={setView}
+            />
+            <WorkCalendar
+              mode="request-selection"
+              month={month}
+              events={events}
+              selectedDates={draft.selectedDates}
+              onDateSelect={toggleDate}
+            />
+            {loading ? <p className="m-0 text-xs font-bold text-[#8a96ad]">Sayfa verileri yükleniyor...</p> : null}
+          </Surface>
+
+          <aside className="grid content-start gap-4 lg:grid-cols-2 xl:grid-cols-1">
+            <AvailabilityRequestPanel
+              draft={draft}
               saving={saving}
               error={error}
-              onRequestTypeChange={(value) =>
-                setForm((previous) => ({ ...previous, requestType: value }))
-              }
-              onShiftTypeChange={(value) =>
-                setForm((previous) => ({ ...previous, shiftTypeId: value }))
-              }
-              onNotesChange={(value) =>
-                setForm((previous) => ({ ...previous, notes: value }))
-              }
-              onClear={() => {
-                setSelectedDates([]);
-                setForm({
-                  requestType: "leave",
-                  shiftTypeId: "",
-                  notes: "",
-                });
+              success={success}
+              onChange={(nextDraft) => {
+                setDraft(nextDraft);
                 setError(null);
+                setSuccess(null);
               }}
+              onClear={clearDraft}
               onSubmit={() => void handleSubmit()}
             />
-
-            <section style={styles.requestListCard}>
-              <h3 style={styles.cardTitle}>Taleplerim</h3>
-              <p style={styles.cardText}>
-                Yetkili onayından geçen talepler takvimde işlenir ve planlamada dikkate
-                alınır.
-              </p>
-
-              <div style={styles.requestList}>
-                {loading ? (
-                  <div style={styles.emptyState}>Yükleniyor...</div>
-                ) : requests.length === 0 ? (
-                  <div style={styles.emptyState}>
-                    Henüz talep bulunmuyor. Takvim üzerinden gün seçerek ilk talebini
-                    oluşturabilirsin.
-                  </div>
-                ) : (
-                  requests.map((item) => (
-                    <div key={item.id} style={styles.requestItem}>
-                      <div style={styles.requestItemHead}>
-                        <strong>{formatDateRange(item.startDate, item.endDate)}</strong>
-                        <div style={styles.requestMeta}>
-                          <span style={styles.requestTag}>
-                            {requestTypeLabel[item.requestType] || item.requestType}
-                          </span>
-                          <span style={styles.requestTag}>
-                            {item.shiftTypeName || "Tüm Vardiyalar"}
-                          </span>
-                          <span
-                            style={{
-                              ...styles.requestTag,
-                              ...(item.approvalStatus === "pending" ? styles.pendingTag : {}),
-                              ...(item.approvalStatus === "approved" ? styles.approvedTag : {}),
-                              ...(item.approvalStatus === "rejected" ? styles.rejectedTag : {}),
-                            }}
-                          >
-                            {item.approvalStatus === "pending"
-                              ? "Bekliyor"
-                              : item.approvalStatus === "approved"
-                                ? "Onaylandı"
-                                : "Reddedildi"}
-                          </span>
-                        </div>
-                      </div>
-
-                      <p style={styles.requestText}>{item.notes || "Not girilmedi."}</p>
-                      <small style={styles.requestSmall}>
-                        Oluşturulma:{" "}
-                        {item.created_at
-                          ? new Date(item.created_at).toLocaleString("tr-TR")
-                          : "-"}
-                      </small>
-                    </div>
-                  ))
-                )}
-              </div>
-            </section>
-          </section>
+            <RequestHistoryPanel items={historyItems} loading={loading} />
+          </aside>
         </section>
+
+        <Surface className="flex items-start gap-3 bg-[#f8faff] p-4">
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
+          <p className="m-0 text-sm font-bold leading-6 text-[#52617d]">
+            Takvimdeki renkler mevcut çalışma planınızı gösterir. Talep oluşturmanız onay sürecine tabidir.
+          </p>
+        </Surface>
       </div>
     </main>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  main: {
-    padding: "20px 24px",
-    fontFamily: "'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-    display: "flex",
-    flexDirection: "column",
-    height: "100%",
-    minHeight: 0,
-    overflow: "auto",
-    boxSizing: "border-box",
-    background: "#f1f5f9",
-  },
-  pageWrap: {
-    display: "grid",
-    gap: 0,
-    minHeight: 0,
-  },
-  layout: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) minmax(420px, 460px)",
-    gap: 16,
-    alignItems: "stretch",
-    minHeight: 0,
-    height: "calc(100dvh - 40px)",
-  },
-  availabilityPanel: {
-    background: "linear-gradient(180deg, #ffffff 0%, #fbfdff 100%)",
-    border: "1px solid #dbe7f1",
-    borderRadius: 24,
-    boxShadow: "0 18px 42px rgba(35, 67, 99, 0.08)",
-    padding: "18px 18px 16px",
-    minHeight: 0,
-    height: "100%",
-    display: "flex",
-    flexDirection: "column",
-  },
-  rightRail: {
-    display: "grid",
-    gridTemplateRows: "auto minmax(0, 1fr)",
-    gap: 16,
-    width: "100%",
-    minHeight: 0,
-    height: "100%",
-  },
-  requestListCard: {
-    background: "linear-gradient(180deg, #ffffff 0%, #fbfdff 100%)",
-    border: "1px solid #dbe7f1",
-    borderRadius: 22,
-    boxShadow: "0 14px 34px rgba(35, 67, 99, 0.07)",
-    padding: 16,
-    display: "grid",
-    gap: 8,
-    minHeight: 0,
-    height: "100%",
-    overflow: "hidden",
-  },
-  cardTitle: {
-    margin: 0,
-    fontSize: 16,
-    fontWeight: 800,
-    color: "#17324d",
-    letterSpacing: "-0.03em",
-  },
-  cardText: {
-    margin: "2px 0 0",
-    color: "#6f8298",
-    fontSize: 12,
-    lineHeight: 1.45,
-  },
-  requestList: {
-    display: "grid",
-    gap: 8,
-    marginTop: 2,
-    minHeight: 0,
-    overflowY: "auto",
-    paddingRight: 4,
-  },
-  requestItem: {
-    border: "1px solid #e1eaf2",
-    borderRadius: 16,
-    padding: "12px 14px",
-    display: "grid",
-    gap: 6,
-    background: "#fff",
-  },
-  requestItemHead: {
-    display: "flex",
-    justifyContent: "space-between",
-    gap: 12,
-    alignItems: "center",
-    flexWrap: "wrap",
-  },
-  requestMeta: {
-    display: "flex",
-    gap: 8,
-    flexWrap: "wrap",
-  },
-  requestTag: {
-    display: "inline-flex",
-    alignItems: "center",
-    padding: "5px 9px",
-    borderRadius: 999,
-    fontSize: 11,
-    fontWeight: 700,
-    background: "#edf4ff",
-    color: "#3a66df",
-  },
-  pendingTag: {
-    background: "#fff3e0",
-    color: "#9b680c",
-  },
-  approvedTag: {
-    background: "#e8f8ee",
-    color: "#25724b",
-  },
-  rejectedTag: {
-    background: "#fff0f0",
-    color: "#b54747",
-  },
-  requestText: {
-    margin: 0,
-    color: "#6f8298",
-    fontSize: 11,
-    lineHeight: 1.45,
-  },
-  requestSmall: {
-    color: "#6f8298",
-    fontSize: 11,
-    lineHeight: 1.45,
-  },
-  emptyState: {
-    border: "1px dashed #d6e2ec",
-    borderRadius: 16,
-    padding: 18,
-    textAlign: "center",
-    color: "#73859a",
-    background: "#f8fbff",
-  },
-};
