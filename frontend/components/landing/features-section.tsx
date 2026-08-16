@@ -1,0 +1,10 @@
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { featureItems, trustItems } from "./landing-content";
+import { SectionHeading } from "./section-heading";
+
+export function TrustStrip() {
+  return <section aria-label="Ürün güvenceleri" className="border-b border-border bg-card"><div className="mx-auto grid max-w-7xl divide-y divide-border px-5 sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:px-6 lg:grid-cols-4 lg:px-8">{trustItems.map(({ title, description, icon: Icon }) => <div key={title} className="flex gap-3 px-4 py-7 first:pl-0 last:pr-0"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><Icon className="size-5" /></span><div><h2 className="text-sm font-bold">{title}</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p></div></div>)}</div></section>;
+}
+export function FeaturesSection() {
+  return <section id="features" className="scroll-mt-24 px-5 py-20 sm:px-6 lg:px-8 lg:py-28"><div className="mx-auto max-w-7xl"><SectionHeading eyebrow="Operasyon tek yerde" title="Planlama yükünü azaltan net bir çalışma düzeni" description="Dağınık tabloları, mesajları ve son dakika kontrollerini tek bir anlaşılır akışta birleştirin." /><div className="mt-14 grid gap-4 md:grid-cols-2 lg:grid-cols-3">{featureItems.map(({ title, description, icon: Icon }, index) => <Card key={title} className="group border-border/80 bg-card shadow-[0_12px_40px_rgba(24,39,75,0.05)] transition duration-300 hover:-translate-y-1 hover:border-primary/25 hover:shadow-[0_20px_50px_rgba(62,82,170,0.10)]"><CardHeader className="p-7"><div className="mb-5 flex items-center justify-between"><span className="grid size-11 place-items-center rounded-xl bg-secondary text-primary"><Icon className="size-5" /></span><span className="font-mono text-xs text-muted-foreground">0{index + 1}</span></div><CardTitle>{title}</CardTitle><CardDescription className="mt-2 text-[15px]">{description}</CardDescription></CardHeader></Card>)}</div></div></section>;
+}
