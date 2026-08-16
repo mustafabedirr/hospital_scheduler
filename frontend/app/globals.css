@@ -4,13 +4,13 @@
 
 :root {
   color-scheme: light;
-  --background: 220 33% 98%;
+  --background: 225 100% 99%;
   --foreground: 222 47% 14%;
   --card: 0 0% 100%;
   --card-foreground: 222 47% 14%;
-  --primary: 229 78% 58%;
+  --primary: 231 91% 64%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 225 70% 96%;
+  --secondary: 228 100% 97%;
   --secondary-foreground: 228 56% 34%;
   --muted: 220 27% 95%;
   --muted-foreground: 218 17% 43%;
