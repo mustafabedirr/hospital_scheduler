@@ -1,11 +1,28 @@
-import Image from "next/image";
-import { BarChart3, CalendarCheck2, Check, MessageSquareText } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, ChevronRight, Clock3, Users2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { SectionHeading } from "./section-heading";
 
+const rows = [
+  { time: "08:00", name: "Gündüz", team: "Acil Servis", people: "8 kişi", tone: "bg-primary" },
+  { time: "16:00", name: "Akşam", team: "Acil Servis", people: "6 kişi", tone: "bg-accent-foreground" },
+  { time: "20:00", name: "Gece", team: "Yoğun Bakım", people: "5 kişi", tone: "bg-success" },
+];
+
 export function ProductShowcase() {
-  const proof = ["Uygunluk ve izinleri aynı planda görün", "Çakışmaları yayın öncesinde fark edin", "Değişiklikleri ekibe tek noktadan duyurun"];
-  const metrics = [{ icon: CalendarCheck2, label: "Plan dengesi", value: "%94", copy: "Kurallarla uyumlu vardiya dağılımı" }, { icon: MessageSquareText, label: "Ekip akışı", value: "Tek kanal", copy: "Duyuru ve değişiklikler bağlamında kalır" }, { icon: BarChart3, label: "Yönetim görünümü", value: "Canlı", copy: "Çalışma yükü ve operasyon verileri" }];
-  return <section id="product" className="scroll-mt-24 border-y border-border bg-card px-5 py-20 sm:px-6 lg:px-8 lg:py-28"><div className="mx-auto max-w-7xl"><SectionHeading align="left" eyebrow="Planlama panosu" title="Karmaşık vardiya planını sakin bir ekrana dönüştürün" description="Günlük operasyonu kaybetmeden ekip kapasitesini, talepleri ve görev dağılımını birlikte değerlendirin." /><div className="mt-12 grid items-center gap-10 lg:grid-cols-[0.78fr_1.22fr]"><div className="space-y-5">{proof.map((item) => <div key={item} className="flex gap-3"><span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="size-3.5" /></span><p className="font-semibold leading-6">{item}</p></div>)}</div><Card className="overflow-hidden rounded-[1.5rem] border-primary/15 bg-secondary/40 p-3 shadow-[0_28px_70px_rgba(31,55,125,0.12)] sm:p-5"><Image src="/images/hero-schedule-board-v7.svg" alt="Vardiya, uygunluk ve görev dağılımını gösteren MediPlan planlama panosu" width={1100} height={760} className="h-auto w-full rounded-xl border border-white bg-white" /></Card></div><div className="mt-16 grid gap-5 lg:grid-cols-3">{metrics.map(({ icon: Icon, label, value, copy }) => <Card key={label} className="p-6 shadow-none"><div className="flex items-center justify-between"><Badge variant="secondary">{label}</Badge><Icon className="size-5 text-primary" /></div><p className="mt-8 text-3xl font-black tracking-tight">{value}</p><p className="mt-2 text-sm text-muted-foreground">{copy}</p></Card>)}</div></div></section>;
+  return (
+    <section id="product" className="scroll-mt-24 border-y border-border bg-secondary/30 px-5 py-20 sm:px-6 lg:px-8 lg:py-28">
+      <div className="mx-auto max-w-7xl">
+        <div className="grid items-end gap-8 lg:grid-cols-[1fr_auto]"><SectionHeading align="left" eyebrow="Planlama panosu" title="Karmaşık vardiyaları sakin bir çalışma yüzeyine dönüştürün" description="Kapasiteyi, talepleri ve görev dağılımını farklı ekranlarda aramak yerine aynı karar alanında değerlendirin." /><div className="hidden max-w-sm gap-3 lg:grid">{["Uygunluk ve izinler planın yanında", "Açık ihtiyaçlar ekibin karşısında", "Değişiklikler tek noktadan paylaşılır"].map((item) => <p key={item} className="flex items-center gap-3 text-sm font-semibold"><span className="grid size-6 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="size-3.5" /></span>{item}</p>)}</div></div>
+
+        <Card className="landing-elevation mt-12 overflow-hidden rounded-[1.75rem] border-border bg-card shadow-none">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-4 sm:px-7"><div><p className="font-heading font-extrabold">Mayıs vardiya planı</p><p className="mt-1 text-xs text-muted-foreground">Acil Servis · 12–18 Mayıs</p></div><div className="flex items-center gap-2" aria-hidden="true"><span className="grid size-9 place-items-center rounded-xl border border-border"><ChevronLeft className="size-4" /></span><Badge variant="secondary">Bu hafta</Badge><span className="grid size-9 place-items-center rounded-xl border border-border"><ChevronRight className="size-4" /></span></div></div>
+          <div className="grid lg:grid-cols-[1fr_19rem]">
+            <div className="min-w-0 p-4 sm:p-7"><div className="grid grid-cols-[4.5rem_1fr_auto] border-b border-border pb-3 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground"><span>Saat</span><span>Vardiya ve birim</span><span>Ekip</span></div><div className="divide-y divide-border">{rows.map((row) => <div key={row.time} className="grid grid-cols-[4.5rem_1fr_auto] items-center py-5"><time dateTime={row.time} className="font-data text-xs font-bold text-primary">{row.time}</time><div className="flex min-w-0 items-center gap-3"><span className={`size-2.5 shrink-0 rounded-full ${row.tone}`} /><div className="min-w-0"><p className="font-heading truncate text-sm font-extrabold">{row.name}</p><p className="mt-1 truncate text-xs text-muted-foreground">{row.team}</p></div></div><span className="flex items-center gap-2 text-xs font-semibold text-muted-foreground"><Users2 className="size-4" />{row.people}</span></div>)}</div></div>
+            <aside className="border-t border-border bg-secondary/35 p-5 lg:border-l lg:border-t-0 lg:p-7" aria-label="Plan durumu"><p className="font-heading text-sm font-extrabold">Plan durumu</p><div className="mt-5 grid gap-3 sm:grid-cols-3 lg:grid-cols-1">{[{ icon: Check, label: "Kapsanan vardiya", value: "18 / 20", color: "text-success bg-success/10" }, { icon: AlertCircle, label: "Açık ihtiyaç", value: "2 vardiya", color: "text-warning bg-warning/10" }, { icon: Clock3, label: "Bekleyen talep", value: "4 talep", color: "text-primary bg-primary/10" }].map(({ icon: Icon, label, value, color }) => <div key={label} className="rounded-2xl border border-border bg-card p-4"><div className={`grid size-9 place-items-center rounded-xl ${color}`}><Icon className="size-4" /></div><p className="font-data mt-4 text-lg font-extrabold">{value}</p><p className="mt-1 text-xs text-muted-foreground">{label}</p></div>)}</div></aside>
+          </div>
+        </Card>
+      </div>
+    </section>
+  );
 }

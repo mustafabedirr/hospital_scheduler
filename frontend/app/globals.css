@@ -37,10 +37,43 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background: hsl(var(--background));
   color: hsl(var(--foreground));
   text-rendering: optimizeLegibility;
+}
+
+.landing-page { font-family: var(--font-body), Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.font-heading { font-family: var(--font-heading), Manrope, Inter, sans-serif; }
+.font-data { font-family: var(--font-data), "JetBrains Mono", Consolas, monospace; }
+
+.landing-hero {
+  background:
+    radial-gradient(circle at 84% 12%, hsl(var(--primary-foreground) / 0.2), transparent 24%),
+    radial-gradient(circle at 12% 88%, hsl(var(--accent) / 0.25), transparent 28%),
+    linear-gradient(135deg, hsl(var(--ring)) 0%, hsl(var(--primary)) 52%, hsl(var(--primary) / 0.72) 100%);
+}
+
+.landing-grid {
+  background-image:
+    linear-gradient(hsl(var(--primary-foreground) / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--primary-foreground) / 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: linear-gradient(to bottom, black 18%, transparent 94%);
+}
+
+.landing-elevation { box-shadow: 0 24px 64px -34px hsl(var(--foreground) / 0.32); }
+.landing-elevation-strong { box-shadow: 0 40px 90px -42px hsl(var(--foreground) / 0.48); }
+.clinical-preview-enter { animation: clinicalPreviewEnter 760ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.clinical-timeline-line { transform-origin: top; animation: clinicalTimelineDraw 900ms 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes clinicalPreviewEnter {
+  from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes clinicalTimelineDraw {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
 }
 
 ::selection {
@@ -125,9 +158,31 @@ a {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .landing-page *,
+  .landing-page *::before,
+  .landing-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .landing-motion-card:hover {
+    transform: none;
+  }
+
   .hero-board-float,
   .hero-board-glow,
   .navbar-logo-spin {
+    animation: none;
+  }
+
+  .clinical-preview-enter,
+  .clinical-timeline-line {
     animation: none;
   }
 }

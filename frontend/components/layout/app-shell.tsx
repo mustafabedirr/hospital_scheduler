@@ -10,6 +10,7 @@ import { getMe, logout as logoutRequest, type AuthUser } from "@/lib/auth";
 import { RealtimeMessage } from "@/lib/websocket";
 import { useWebsocket } from "@/hooks/use-websocket";
 import { useUiStore } from "@/store/ui-store";
+import { isPublicLandingPath } from "@/lib/public-paths";
 
 const DASHBOARD_LOADING_KEY = "medishift-dashboard-loading";
 const DASHBOARD_MIN_VISIBLE_MS = 850;
@@ -37,7 +38,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isLogoutInFlight = useRef(false);
   const isLogin = pathname.startsWith("/login");
   const isSignup = pathname.startsWith("/signup");
-  const isPublicLanding = pathname === "/";
+  const isPublicLanding = isPublicLandingPath(pathname);
   const isShellDisabled = isLogin || isSignup || isPublicLanding;
 
   const pageInfo = useMemo(() => {

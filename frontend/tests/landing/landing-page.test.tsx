@@ -1,0 +1,22 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import LandingPage from "@/app/landing/page";
+
+describe("LandingPage", () => {
+  it("preserves one main landmark and the approved section order", () => {
+    const { container } = render(<LandingPage />);
+
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+    expect(
+      [...container.querySelectorAll("main section[id]")].map((section) => section.id),
+    ).toEqual(["features", "product", "how-it-works", "faq"]);
+  });
+
+  it("routes every primary conversion to signup with one label", () => {
+    render(<LandingPage />);
+
+    const signupLinks = screen.getAllByRole("link", { name: /Ücretsiz başlayın/i });
+    expect(signupLinks.length).toBeGreaterThanOrEqual(2);
+    signupLinks.forEach((link) => expect(link).toHaveAttribute("href", "/signup"));
+  });
+});

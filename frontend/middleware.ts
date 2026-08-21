@@ -1,16 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-
-function isPublicPath(pathname: string) {
-  return (
-    pathname === "/" ||
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/signup") ||
-    pathname.startsWith("/icons/") ||
-    pathname.startsWith("/images/") ||
-    pathname === "/favicon.ico" ||
-    /\.[a-zA-Z0-9]+$/.test(pathname)
-  );
-}
+import { isPublicPath } from "@/lib/public-paths";
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
