@@ -1,102 +1,65 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+
+const TYPEWRITER_START_DELAY_MS = 420;
+const TYPEWRITER_CHARACTER_DELAY_MS = 42;
+const TYPEWRITER_CURSOR_LINGER_MS = 650;
 
 type TypewriterHeadingProps = {
-  prefixText: string;
-  transientText: string;
-  finalText: string;
-  typingSpeedMs?: number;
-  deletingSpeedMs?: number;
-  pauseMs?: number;
   className?: string;
+  text: string;
 };
 
-export function TypewriterHeading({
-  prefixText,
-  transientText,
-  finalText,
-  typingSpeedMs = 38,
-  deletingSpeedMs = 24,
-  pauseMs = 520,
-  className,
-}: TypewriterHeadingProps) {
-  const reserveText = useMemo(
-    () =>
-      Array.from(`${prefixText}${finalText}`).length >=
-      Array.from(`${prefixText}${transientText}`).length
-        ? `${prefixText}${finalText}`
-        : `${prefixText}${transientText}`,
-    [finalText, prefixText, transientText],
-  );
-  const [displayText, setDisplayText] = useState("");
+export function TypewriterHeading({ className, text }: TypewriterHeadingProps) {
+  const [characterCount, setCharacterCount] = useState(0);
+  const [isComplete, setIsComplete] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    const sleep = (delay: number) =>
-      new Promise<void>((resolve) => {
-        window.setTimeout(resolve, delay);
-      });
+    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (motionPreference.matches) {
+      setCharacterCount(text.length);
+      setIsComplete(true);
+      return;
+    }
 
-    const typeAppend = async (textToAppend: string, speed: number) => {
-      for (const char of Array.from(textToAppend)) {
-        if (cancelled) {
-          return;
-        }
+    let currentCharacter = 0;
+    let characterTimer: ReturnType<typeof setTimeout> | undefined;
+    let completionTimer: ReturnType<typeof setTimeout> | undefined;
 
-        setDisplayText((current) => current + char);
-        await sleep(speed);
+    const typeNextCharacter = () => {
+      currentCharacter += 1;
+      setCharacterCount(currentCharacter);
+
+      if (currentCharacter < text.length) {
+        characterTimer = setTimeout(typeNextCharacter, TYPEWRITER_CHARACTER_DELAY_MS);
+        return;
       }
+
+      completionTimer = setTimeout(
+        () => setIsComplete(true),
+        TYPEWRITER_CURSOR_LINGER_MS,
+      );
     };
 
-    const deleteChars = async (count: number, speed: number) => {
-      for (let index = 0; index < count; index += 1) {
-        if (cancelled) {
-          return;
-        }
-
-        setDisplayText((current) => {
-          const chars = Array.from(current);
-          if (chars.length === 0) {
-            return current;
-          }
-
-          return chars.slice(0, -1).join("");
-        });
-        await sleep(speed);
-      }
-    };
-
-    setDisplayText("");
-
-    void (async () => {
-      await typeAppend(prefixText, typingSpeedMs);
-      await sleep(Math.round(pauseMs * 0.75));
-      await typeAppend(transientText, typingSpeedMs);
-      await sleep(pauseMs);
-      await deleteChars(Array.from(transientText).length, deletingSpeedMs);
-      await sleep(Math.round(pauseMs * 0.55));
-      await typeAppend(finalText, typingSpeedMs);
-    })();
+    characterTimer = setTimeout(typeNextCharacter, TYPEWRITER_START_DELAY_MS);
 
     return () => {
-      cancelled = true;
+      if (characterTimer) clearTimeout(characterTimer);
+      if (completionTimer) clearTimeout(completionTimer);
     };
-  }, [deletingSpeedMs, finalText, pauseMs, prefixText, transientText, typingSpeedMs]);
+  }, [text]);
 
   return (
-    <span className={`relative block ${className ?? ""}`}>
-      <span aria-hidden="true" className="invisible block whitespace-pre-wrap">
-        {reserveText}
+    <h1 className={className}>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true" className="typewriter-stage">
+        <span className="typewriter-reserve">{text}</span>
+        <span className="typewriter-visible">
+          <span data-typewriter-text>{text.slice(0, characterCount)}</span>
+          {!isComplete ? <span className="typewriter-cursor" /> : null}
+        </span>
       </span>
-
-      <span className="absolute inset-0 block whitespace-pre-wrap">
-        {displayText}
-        <span
-          aria-hidden="true"
-          className="ml-1 inline-block h-[0.9em] w-[0.08em] translate-y-[0.08em] animate-pulse rounded-full bg-current align-baseline"
-        />
-      </span>
-    </span>
+    </h1>
   );
 }

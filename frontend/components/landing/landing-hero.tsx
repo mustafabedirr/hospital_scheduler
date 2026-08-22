@@ -4,6 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ClinicalSchedulePreview } from "./clinical-schedule-preview";
 import { primaryCtaLabel } from "./landing-content";
+import { TypewriterHeading } from "./typewriter-heading";
+
+const heroSlogan = "Her vardiya, doğru ekip ve net bir plan.";
 
 export function LandingHero() {
   return (
@@ -12,7 +15,7 @@ export function LandingHero() {
       <div className="landing-shell landing-hero-layout relative grid items-center lg:grid-cols-[0.78fr_1.22fr]">
         <div className="max-w-2xl">
           <Badge className="border border-white/20 bg-white/10 text-white shadow-none backdrop-blur-md">Sağlık ekipleri için planlama merkezi</Badge>
-          <h1 className="font-heading mt-7 text-balance text-[clamp(3rem,6vw,4.5rem)] font-extrabold leading-[0.98] tracking-[-0.055em]">Her vardiya, doğru ekip ve net bir plan.</h1>
+          <TypewriterHeading className="font-heading mt-7 text-balance text-[clamp(3rem,6vw,4.5rem)] font-extrabold leading-[0.98] tracking-[-0.055em]" text={heroSlogan} />
           <p className="mt-7 max-w-xl text-pretty text-[clamp(1.05rem,1.6vw,1.25rem)] leading-8 text-white/80">Vardiya, nöbet, izin ve ekip taleplerini tek çalışma alanında birleştirin. Planın tamamını görün, değişiklikleri zamanında yönetin.</p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
             <Button asChild size="lg" className="rounded-xl bg-white px-7 text-primary shadow-[0_18px_36px_hsl(var(--foreground)/0.24)] hover:bg-white/90"><Link href="/signup">{primaryCtaLabel} <ArrowRight /></Link></Button>

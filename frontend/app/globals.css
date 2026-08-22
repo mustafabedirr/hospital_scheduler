@@ -188,6 +188,36 @@ a {
   will-change: transform;
 }
 
+.landing-brand-mark-spin {
+  animation: landingBrandMarkSpin 10s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.typewriter-stage {
+  display: grid;
+}
+
+.typewriter-reserve,
+.typewriter-visible {
+  grid-area: 1 / 1;
+}
+
+.typewriter-reserve {
+  visibility: hidden;
+}
+
+.typewriter-cursor {
+  display: inline-block;
+  width: 0.075em;
+  height: 0.78em;
+  margin-left: 0.08em;
+  border-radius: 999px;
+  background: currentColor;
+  animation: typewriterCursorBlink 720ms steps(1, end) infinite;
+  vertical-align: -0.02em;
+}
+
 @keyframes heroBoardFloat {
   0% {
     transform: translate3d(0, 0, 0);
@@ -224,6 +254,16 @@ a {
   }
 }
 
+@keyframes landingBrandMarkSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes typewriterCursorBlink {
+  0%, 46% { opacity: 1; }
+  47%, 100% { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -244,7 +284,9 @@ a {
 
   .hero-board-float,
   .hero-board-glow,
-  .navbar-logo-spin {
+  .navbar-logo-spin,
+  .landing-brand-mark-spin,
+  .typewriter-cursor {
     animation: none;
   }
 
