@@ -11,7 +11,7 @@ const rows = [
 
 export function ProductShowcase() {
   return (
-    <section id="product" className="scroll-mt-24 border-y border-border bg-secondary/30 px-5 py-20 sm:px-6 lg:px-8 lg:py-28">
+    <section id="product" className="landing-section scroll-mt-24 border-y border-border bg-secondary/30">
       <div className="mx-auto max-w-7xl">
         <div className="grid items-end gap-8 lg:grid-cols-[1fr_auto]"><SectionHeading align="left" eyebrow="Planlama panosu" title="Karmaşık vardiyaları sakin bir çalışma yüzeyine dönüştürün" description="Kapasiteyi, talepleri ve görev dağılımını farklı ekranlarda aramak yerine aynı karar alanında değerlendirin." /><div className="hidden max-w-sm gap-3 lg:grid">{["Uygunluk ve izinler planın yanında", "Açık ihtiyaçlar ekibin karşısında", "Değişiklikler tek noktadan paylaşılır"].map((item) => <p key={item} className="flex items-center gap-3 text-sm font-semibold"><span className="grid size-6 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="size-3.5" /></span>{item}</p>)}</div></div>
 

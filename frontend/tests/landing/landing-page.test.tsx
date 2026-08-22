@@ -3,6 +3,14 @@ import { describe, expect, it } from "vitest";
 import LandingPage from "@/app/landing/page";
 
 describe("LandingPage", () => {
+  it("marks its viewport root for fluid sizing and scoped scrollbar hiding", () => {
+    const { container } = render(<LandingPage />);
+    const viewportRoot = container.firstElementChild;
+
+    expect(viewportRoot).toHaveClass("landing-viewport");
+    expect(viewportRoot).toHaveAttribute("data-landing-scroll-root");
+  });
+
   it("preserves one main landmark and the approved section order", () => {
     const { container } = render(<LandingPage />);
 

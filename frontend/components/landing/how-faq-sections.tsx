@@ -8,7 +8,7 @@ import { SectionHeading } from "./section-heading";
 
 export function HowItWorksSection() {
   return (
-    <section id="how-it-works" className="scroll-mt-24 px-5 py-20 sm:px-6 lg:px-8 lg:py-28">
+    <section id="how-it-works" className="landing-section scroll-mt-24">
       <div className="mx-auto max-w-7xl"><SectionHeading eyebrow="Üç adımda ortak plan" title="Talep geldiği andan ekiple paylaşılana kadar" description="Gerçek çalışma sırasını bozmadan, her kararı görünür ve takip edilebilir hale getirin." /><ol className="relative mt-14 grid gap-4 lg:grid-cols-3"><span className="absolute left-[16%] right-[16%] top-9 hidden h-px bg-border lg:block" />{processSteps.map(({ title, description, icon: Icon }, index) => <li key={title} className="relative"><Card className="h-full rounded-[1.5rem] border-border p-7 shadow-none"><div className="flex items-center justify-between"><span className="grid size-12 place-items-center rounded-2xl bg-primary text-primary-foreground"><Icon className="size-5" /></span><span className="font-data text-xs font-bold text-primary">0{index + 1}</span></div><h3 className="font-heading mt-8 text-xl font-extrabold">{title}</h3><p className="mt-3 leading-7 text-muted-foreground">{description}</p></Card></li>)}</ol></div>
     </section>
   );

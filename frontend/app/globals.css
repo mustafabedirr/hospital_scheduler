@@ -43,6 +43,63 @@ body {
 }
 
 .landing-page { font-family: var(--font-body), Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.landing-viewport {
+  width: 100%;
+  min-width: 0;
+  max-width: 100vw;
+  overflow-x: clip;
+}
+
+.landing-viewport main,
+.landing-viewport header,
+.landing-viewport footer,
+.landing-viewport section {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.landing-shell {
+  width: min(100%, 80rem);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3.2vw, 2rem);
+}
+
+.landing-section,
+.landing-page #faq,
+.landing-page main > section:last-child {
+  padding-inline: clamp(1rem, 3.2vw, 2rem);
+  padding-block: clamp(4.5rem, 8vw, 7rem);
+}
+
+.landing-section-compact,
+.landing-page main > section:last-child {
+  padding-block: clamp(3.5rem, 6vw, 6rem);
+}
+
+.landing-page footer > div {
+  width: min(100%, 80rem);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3.2vw, 2rem);
+}
+
+.landing-hero-layout {
+  min-height: clamp(42rem, calc(100svh - 4.5rem), 48rem);
+  gap: clamp(2.5rem, 5vw, 3.5rem);
+  padding-block: clamp(4rem, 8vh, 6rem);
+}
+
+html:has([data-landing-scroll-root]),
+body:has([data-landing-scroll-root]) {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+html:has([data-landing-scroll-root])::-webkit-scrollbar,
+body:has([data-landing-scroll-root])::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
 .font-heading { font-family: var(--font-heading), Manrope, Inter, sans-serif; }
 .font-data { font-family: var(--font-data), "JetBrains Mono", Consolas, monospace; }
 

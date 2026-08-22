@@ -9,7 +9,7 @@ const cardSpan = ["lg:col-span-7", "lg:col-span-5", "lg:col-span-4", "lg:col-spa
 export function TrustStrip() {
   return (
     <section aria-label="Ürün güvenceleri" className="border-b border-border bg-secondary/35">
-      <div className="mx-auto grid max-w-7xl divide-y divide-border px-5 sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:px-6 lg:grid-cols-4 lg:px-8">
+      <div className="landing-shell grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
         {trustItems.map(({ title, description, icon: Icon }) => <div key={title} className="flex gap-3 px-4 py-7 first:pl-0 last:pr-0"><span className="grid size-10 shrink-0 place-items-center rounded-xl border border-primary/10 bg-card text-primary shadow-sm"><Icon className="size-5" /></span><div><h2 className="font-heading text-sm font-extrabold">{title}</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p></div></div>)}
       </div>
     </section>
@@ -18,7 +18,7 @@ export function TrustStrip() {
 
 export function FeaturesSection() {
   return (
-    <section id="features" className="scroll-mt-24 bg-background px-5 py-20 sm:px-6 lg:px-8 lg:py-28">
+    <section id="features" className="landing-section scroll-mt-24 bg-background">
       <div className="mx-auto max-w-7xl">
         <SectionHeading eyebrow="Tek çalışma alanı" title="Planın her parçası aynı dili konuşsun" description="Dağınık tablolar, mesajlar ve son dakika kontrolleri yerine; ekip kapasitesini ve kararları birlikte görün." />
         <div className="mt-14 grid gap-4 md:grid-cols-2 lg:grid-cols-12">

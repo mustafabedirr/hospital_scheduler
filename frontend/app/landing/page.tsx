@@ -7,7 +7,7 @@ import { ProductShowcase } from "@/components/landing/product-showcase";
 
 export default function LandingPage() {
   return (
-    <div className="landing-page min-h-screen overflow-x-clip bg-background text-foreground">
+    <div data-landing-scroll-root className="landing-page landing-viewport min-h-screen bg-background text-foreground">
       <a href="#main-content" className="sr-only z-[100] rounded-xl bg-card px-4 py-3 font-semibold shadow-lg focus:not-sr-only focus:fixed focus:left-4 focus:top-4">İçeriğe geç</a>
       <LandingHeader />
       <main id="main-content"><LandingHero /><TrustStrip /><FeaturesSection /><ProductShowcase /><HowItWorksSection /><FaqSection /><LandingCta /></main>
