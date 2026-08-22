@@ -11,6 +11,16 @@ describe("LandingPage", () => {
     expect(viewportRoot).toHaveAttribute("data-landing-scroll-root");
   });
 
+  it("keeps hero and trust content inside the first viewport fold", () => {
+    const { container } = render(<LandingPage />);
+    const fold = container.querySelector("[data-landing-fold]");
+    const features = container.querySelector("#features");
+
+    expect(fold).toContainElement(screen.getByRole("heading", { level: 1 }).closest("section"));
+    expect(fold).toContainElement(screen.getByRole("region", { name: "Ürün güvenceleri" }));
+    expect(fold?.nextElementSibling).toBe(features);
+  });
+
   it("preserves one main landmark and the approved section order", () => {
     const { container } = render(<LandingPage />);
 
