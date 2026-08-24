@@ -21,6 +21,7 @@
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  border-radius: 0;
 }
 
 .calendarCardHeader {
@@ -29,6 +30,7 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 50px;
+  border-radius: 0;
 }
 
 .headerTitleWrap {
@@ -169,14 +171,58 @@
 }
 
 .calendarFrame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
   height: auto;
   border: 1px solid #e3ebf5;
-  border-radius: 16px;
+  border-radius: 0;
   background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
   overflow: auto;
   padding: 0;
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.calendarFrame::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+.calendarScrollHint {
+  position: sticky;
+  bottom: 12px;
+  left: 50%;
+  z-index: 12;
+  width: 36px;
+  height: 36px;
+  margin: -48px auto 12px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #dbe6f3;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #64748b;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+  pointer-events: none;
+  animation: calendarScrollHintFade 4.2s ease 1.2s forwards;
+}
+
+@keyframes calendarScrollHintFade {
+  0%,
+  42% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 .toolbar {
@@ -187,8 +233,8 @@
   flex-wrap: wrap;
   padding: 16px 16px;
   border: 1px solid #e5ecf6;
-  border-radius: 16px;
-  background: #ffffff;
+  border-radius: 0;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
 }
 
 .toolbarLeft,
@@ -285,23 +331,32 @@
 
 .monthDropdownButton {
   width: 100%;
-  min-height: 42px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 14px;
+  padding: 0 10px 0 12px;
   border: 1px solid #dbe4ef;
-  border-radius: 12px;
-  background: #ffffff;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
   color: #243754;
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
 .monthDropdownButton:hover,
 .monthDropdownButtonOpen {
   border-color: #cfdced;
   background: #f7fbff;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
+}
+
+.monthDropdownButton:focus-visible,
+.scopeDropdownButton:focus-visible,
+.selectFieldButton:focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.18);
+  outline-offset: 2px;
 }
 
 .monthDropdownIcon {
@@ -335,38 +390,53 @@
   transform: rotate(180deg);
 }
 
-.monthDropdownMenu {
+.monthDropdownMenu,
+.scopeDropdownMenu,
+.selectFieldDropdownMenu {
   position: absolute;
   top: calc(100% + 1.5px);
   left: 0;
   width: 100%;
+  padding: 6px;
+  border: 1px solid #dbe6f3;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
+  backdrop-filter: blur(12px);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.monthDropdownMenu::-webkit-scrollbar,
+.selectFieldDropdownMenu::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+.monthDropdownMenu {
   max-height: 320px;
   overflow-y: auto;
-  padding: 8px;
-  border: 1px solid #dbe4ef;
-  border-radius: 16px;
-  background: #ffffff;
-  box-shadow: 0 24px 52px rgba(15, 23, 42, 0.1);
 }
 
 .monthOption {
   position: relative;
   width: 100%;
-  min-height: 44px;
+  min-height: 38px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 14px;
+  padding: 0 10px;
   border: none;
-  border-radius: 12px;
+  border-radius: 8px;
   background: transparent;
   color: #243754;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   text-align: left;
   text-transform: capitalize;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
 .monthOption svg {
@@ -379,28 +449,18 @@
 }
 
 .monthOption:hover {
-  background: #f5f8ff;
+  background: #f8fafc;
 }
 
 .monthOptionSelected {
-  background: #f1f6ff;
-  color: #064bdc;
+  background: #eff6ff;
+  color: #2563eb;
   font-weight: 700;
-}
-
-.monthOptionSelected::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 6px;
-  bottom: 6px;
-  width: 3px;
-  border-radius: 999px;
-  background: #064bdc;
+  box-shadow: inset 2px 0 0 #2563eb;
 }
 
 .monthOptionSelected svg {
-  color: #064bdc;
+  color: #2563eb;
 }
 
 .scopeDropdown {
@@ -411,23 +471,25 @@
 
 .scopeDropdownButton {
   width: 100%;
-  min-height: 42px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 14px;
+  padding: 0 10px 0 12px;
   border: 1px solid #dbe4ef;
-  border-radius: 12px;
-  background: #ffffff;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
   color: #243754;
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
 .scopeDropdownButton:hover,
 .scopeDropdownButtonOpen {
   border-color: #cfdced;
   background: #f7fbff;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
 }
 
 .scopeDropdownIcon {
@@ -461,37 +523,30 @@
 }
 
 .scopeDropdownMenu {
-  position: absolute;
-  top: calc(100% + 1.5px);
-  left: 0;
-  width: 100%;
   overflow: hidden;
-  border: 1px solid #dbe4ef;
-  border-radius: 16px;
-  background: #ffffff;
-  box-shadow: 0 24px 52px rgba(15, 23, 42, 0.1);
 }
 
 .scopeOption {
   position: relative;
   width: 100%;
-  min-height: 48px;
+  min-height: 40px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 14px;
+  gap: 10px;
+  padding: 0 10px;
   border: none;
+  border-radius: 8px;
   background: transparent;
   color: #243754;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
 .scopeOption:hover {
-  background: #f7fbff;
+  background: #f8fafc;
 }
 
 .scopeOption svg {
@@ -504,20 +559,10 @@
 }
 
 .scopeOptionSelected {
-  background: #f1f6ff;
-  color: #064bdc;
+  background: #eff6ff;
+  color: #2563eb;
   font-weight: 700;
-}
-
-.scopeOptionSelected::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 4px;
-  border-radius: 999px;
-  background: #064bdc;
+  box-shadow: inset 2px 0 0 #2563eb;
 }
 
 .scopeOptionDivider {
@@ -532,23 +577,25 @@
 
 .selectFieldButton {
   width: 100%;
-  min-height: 42px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 14px;
+  padding: 0 10px 0 12px;
   border: 1px solid #dbe4ef;
-  border-radius: 12px;
-  background: #ffffff;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
   color: #243754;
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
 .selectFieldButton:hover,
 .selectFieldButtonOpen {
   border-color: #cfdced;
   background: #f7fbff;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
 }
 
 .selectFieldButton:disabled {
@@ -594,34 +641,27 @@
 }
 
 .selectFieldDropdownMenu {
-  position: absolute;
-  top: calc(100% + 1.5px);
-  left: 0;
-  width: 100%;
   max-height: 300px;
   overflow-y: auto;
-  border: 1px solid #dbe4ef;
-  border-radius: 16px;
-  background: #ffffff;
-  box-shadow: 0 24px 52px rgba(15, 23, 42, 0.1);
 }
 
 .selectFieldOption {
   position: relative;
   width: 100%;
-  min-height: 48px;
+  min-height: 40px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 14px;
+  gap: 10px;
+  padding: 0 10px;
   border: none;
+  border-radius: 8px;
   background: transparent;
   color: #243754;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
 .selectFieldOption + .selectFieldOption {
@@ -629,7 +669,7 @@
 }
 
 .selectFieldOption:hover {
-  background: #f7fbff;
+  background: #f8fafc;
 }
 
 .selectFieldOption svg {
@@ -642,20 +682,10 @@
 }
 
 .selectFieldOptionSelected {
-  background: #f1f6ff;
-  color: #064bdc;
+  background: #eff6ff;
+  color: #2563eb;
   font-weight: 700;
-}
-
-.selectFieldOptionSelected::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 4px;
-  border-radius: 999px;
-  background: #064bdc;
+  box-shadow: inset 2px 0 0 #2563eb;
 }
 
 .selectField {
@@ -739,44 +769,48 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
   color: #243754;
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .toolbarLegend em {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 6px;
   font-style: normal;
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid currentColor;
+  line-height: 1;
 }
 
 .legendMesai {
-  border: 2px solid #22c55e;
-  color: #16a34a;
-  background: #ecfdf3;
+  color: #047857;
+  background: #ecfdf5;
 }
 
 .legendNobet {
-  border: 2px solid #6366f1;
-  color: #4f46e5;
+  color: #4338ca;
   background: #eef2ff;
 }
 
 .legendIzin {
-  border: 2px solid #f97316;
-  color: #ea580c;
+  color: #c2410c;
   background: #fff7ed;
 }
 
 .legendEmpty {
-  border: 0;
   color: #94a3b8;
   background: #eef2f7;
 }
@@ -802,33 +836,35 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 20px;
-  padding: 1px 6px;
-  border-radius: 6px;
-  border: 1px solid #d2ddf4;
-  background: #f2f6ff;
+  min-height: 22px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  border: 1px solid #dbe6f3;
+  background: #ffffff;
   cursor: grab;
-  box-shadow: 0 1px 2px rgba(38, 77, 143, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease,
     box-shadow 140ms ease;
   will-change: transform;
 }
 
 .assignmentEventChipMesai {
-  border-color: #bbf7d0;
-  background: #f0fdf4;
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
 }
 
 .assignmentEventChipNobet {
   border-color: #c7d2fe;
   background: #eef2ff;
+  color: #4338ca;
 }
 
 .assignmentEventChip:hover {
   transform: translateY(-1px);
-  border-color: #4f7cff;
+  border-color: #93c5fd;
   background: #ffffff;
-  box-shadow: 0 10px 22px rgba(47, 88, 218, 0.16);
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.12);
 }
 
 .assignmentEventChip:active {
@@ -841,7 +877,7 @@
 .eventStaffName {
   font-size: 11px;
   font-weight: 700;
-  color: #11203c;
+  color: currentColor;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -856,19 +892,19 @@
   justify-content: center;
   flex-shrink: 0;
   border-radius: 6px;
-  border: 2px solid currentColor;
+  border: 1px solid currentColor;
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1;
 }
 
 .eventBadgeMesai {
-  color: #16a34a;
-  background: #ecfdf3;
+  color: #047857;
+  background: #ecfdf5;
 }
 
 .eventBadgeNobet {
-  color: #4f46e5;
+  color: #4338ca;
   background: #eef2ff;
 }
 
@@ -876,15 +912,16 @@
   display: inline-flex;
   width: fit-content;
   max-width: calc(100% - 10px);
-  min-height: 20px;
+  min-height: 22px;
   align-items: center;
-  padding: 2px 6px;
-  border-radius: 6px;
-  border: 1px solid #f3c8ce;
-  background: #fff1f3;
-  color: #a92a3d;
+  padding: 2px 7px;
+  border-radius: 8px;
+  border: 1px solid #fecdd3;
+  background: #fff1f2;
+  color: #be123c;
   font-size: 11px;
   font-weight: 700;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -892,33 +929,113 @@
 
 .dragGhost {
   position: fixed;
+  top: 0;
+  left: 0;
   z-index: 60;
   pointer-events: none;
-  min-width: 200px;
-  max-width: 240px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  border: 1px solid #bfd1ef;
-  background: #ffffff;
-  box-shadow: 0 14px 30px rgba(9, 17, 38, 0.16);
+  width: min(280px, calc(100vw - 32px));
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #dbe6f3;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow:
+    0 18px 42px rgba(15, 23, 42, 0.18),
+    0 0 0 1px rgba(255, 255, 255, 0.72) inset;
+  backdrop-filter: blur(12px);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
+  opacity: 0.98;
+}
+
+.dragGhostHeader {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 24px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dragGhostHandle {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #f8fafc;
+  color: #64748b;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .dragGhost strong {
-  font-size: 13px;
-  color: #0e1f38;
+  display: block;
+  min-width: 0;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.dragGhost span {
-  font-size: 12px;
-  color: #37517c;
+.dragGhostMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
-.dragGhost small {
+.dragGhostMeta span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 3px 8px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1d4ed8;
   font-size: 11px;
-  color: #607291;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.dragGhostMeta small {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+@keyframes calendarToastLifecycle {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+
+  10%,
+  82% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+.calendarToastAlert {
+  animation: calendarToastLifecycle 4200ms ease both;
 }
 
 .modalOverlay {
@@ -1281,14 +1398,27 @@
 }
 
 .page :global(.fc .fc-daygrid-day.calendar-drop-highlight) {
-  background: #eaf8ff !important;
-  box-shadow: inset 0 0 0 2px #2f58da;
-  outline: 2px solid #2f58da;
+  position: relative;
+  background: #eff6ff !important;
+  box-shadow: inset 0 0 0 1px #93c5fd;
+  outline: 2px solid rgba(37, 99, 235, 0.2);
   outline-offset: -2px;
 }
 
 .page :global(.fc .fc-daygrid-day.calendar-drop-highlight .fc-daygrid-day-frame) {
-  background: transparent;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(239, 246, 255, 0.72)),
+    transparent;
+}
+
+.page :global(.fc .fc-daygrid-day.calendar-drop-highlight)::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  z-index: 3;
+  border: 1px dashed #93c5fd;
+  border-radius: 8px;
+  pointer-events: none;
 }
 
 .page :global(.fc .fc-daygrid-day-number) {
@@ -1315,7 +1445,9 @@
 }
 
 .page :global(.fc .fc-event.fc-event-dragging) {
-  opacity: 0.4;
+  opacity: 0.58;
+  transform: scale(0.98);
+  filter: saturate(0.9);
 }
 
 .page :global(.fc .fc-daygrid-more-link) {
@@ -1393,6 +1525,25 @@
   padding: 10px;
   overflow: auto;
   background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.page :global(.fc .fc-popover-body::-webkit-scrollbar),
+.page :global(.fc .fc-scroller::-webkit-scrollbar) {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+.page :global(.fc .fc-scroller) {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  height: 100% !important;
+  max-height: none !important;
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .page :global(.fc .fc-popover-body .fc-daygrid-event-harness) {
@@ -1407,6 +1558,36 @@
 
 .page :global(.fc .fc-scrollgrid) {
   border: none !important;
+  border-radius: 0 !important;
+}
+
+.page :global(.fc) {
+  height: 100%;
+  min-height: 100%;
+}
+
+.page :global(.fc .fc-view-harness) {
+  min-height: 0;
+}
+
+.page :global(.fc .fc-scrollgrid),
+.page :global(.fc .fc-scrollgrid-section-body > td),
+.page :global(.fc .fc-scroller-harness),
+.page :global(.fc .fc-scroller) {
+  min-height: 0;
+}
+
+.page :global(.fc .fc-daygrid-body),
+.page :global(.fc .fc-daygrid-body table) {
+  height: 100% !important;
+}
+
+.page :global(.fc),
+.page :global(.fc .fc-view-harness),
+.page :global(.fc .fc-scrollgrid table),
+.page :global(.fc .fc-col-header),
+.page :global(.fc .fc-daygrid-body) {
+  border-radius: 0 !important;
 }
 
 .page :global(.fc .fc-scrollgrid-section-header .fc-scroller) {
@@ -1450,7 +1631,7 @@
 @media (max-width: 768px) {
   .calendarCard {
     padding: 16px;
-    border-radius: 22px;
+    border-radius: 0;
   }
 
   .headerTitleWrap {

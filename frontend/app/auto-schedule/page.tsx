@@ -1,27 +1,26 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
-  Bell,
-  BriefcaseBusiness,
   CalendarDays,
   Check,
   ChevronDown,
   Clock,
   Copy,
   Info,
-  Keyboard,
   MoreVertical,
   Pencil,
   Play,
   Plus,
   RefreshCw,
-  Search,
   SlidersHorizontal,
   Tag,
   Trash2,
   X,
 } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Spinner } from "@/components/ui/spinner";
 import { apiClient } from "@/lib/api";
 
 type Department = {
@@ -90,6 +89,17 @@ type ModalDropdownProps = {
   options: DropdownOption[];
   icon: ReactNode;
   onChange: (value: string) => void;
+};
+
+type FloatingPosition = {
+  top: number;
+  left: number;
+};
+
+type ToastMessage = {
+  id: string;
+  variant: "success" | "destructive" | "warning";
+  message: string;
 };
 
 const timeOptions: DropdownOption[] = ["00:00", "06:00", "08:00", "12:00", "16:00", "20:00", "22:00"].map(
@@ -219,13 +229,20 @@ function ModalDropdown({ value, placeholder, options, icon, onChange }: ModalDro
   );
 }
 
-function TooltipBadge({ text }: { text: string }) {
+function TooltipBadge({ text, label = text, title = "Bilgilendirme" }: { text: string; label?: string; title?: string }) {
   return (
-    <span className="auto-tooltip-wrap" style={styles.tooltipWrap}>
-      <span style={styles.tooltipBadge} aria-label={text} tabIndex={0}>
-        i
+    <span className="auto-info-badge-wrap" style={styles.tooltipWrap}>
+      <span
+        style={styles.tooltipBadge}
+        aria-label={label}
+        tabIndex={0}
+      >
+        <Info size={14} />
       </span>
-      <span className="auto-tooltip-content" style={styles.tooltipContent}>{text}</span>
+      <span className="auto-info-tooltip" style={styles.tooltipContent}>
+        <strong>{title}</strong>
+        <p>{text}</p>
+      </span>
     </span>
   );
 }
@@ -264,6 +281,7 @@ export default function AutoSchedulePage() {
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
   const [editingShiftTypeId, setEditingShiftTypeId] = useState<number | null>(null);
   const [openShiftMenuId, setOpenShiftMenuId] = useState<number | null>(null);
+  const [shiftMenuPosition, setShiftMenuPosition] = useState<FloatingPosition | null>(null);
   const [newShiftName, setNewShiftName] = useState("");
   const [newShiftColor, setNewShiftColor] = useState(shiftTypeColorOptions[0]);
   const [newShiftStartTime, setNewShiftStartTime] = useState("08:00");
@@ -399,11 +417,24 @@ export default function AutoSchedulePage() {
 
     const closeOpenShiftMenu = () => {
       setOpenShiftMenuId(null);
+      setShiftMenuPosition(null);
     };
 
     window.addEventListener("click", closeOpenShiftMenu);
     return () => window.removeEventListener("click", closeOpenShiftMenu);
   }, [openShiftMenuId]);
+
+  useEffect(() => {
+    if (!error && !success && warnings.length === 0) return;
+
+    const timeout = window.setTimeout(() => {
+      setError(null);
+      setSuccess(null);
+      setWarnings([]);
+    }, 4200);
+
+    return () => window.clearTimeout(timeout);
+  }, [error, success, warnings.length]);
 
   const refreshShiftTypes = useCallback(async () => {
     setOpenShiftMenuId(null);
@@ -425,16 +456,16 @@ export default function AutoSchedulePage() {
   };
 
   const selectedDepartment = departments.find((department) => department.id === departmentId);
-
-  const shiftTypeCounts = useMemo(
-    () => ({
-      total: shiftTypes.length,
-      day: shiftTypes.filter((row) => !row.isNight).length,
-      night: shiftTypes.filter((row) => row.name.toLocaleLowerCase("tr-TR").includes("gece")).length,
-      duty: shiftTypes.filter((row) => getShiftKind(row) === "Nöbet" || row.isNight).length,
-    }),
-    [shiftTypes]
-  );
+  const activeShiftMenu = shiftTypes.find((shiftType) => shiftType.id === openShiftMenuId) ?? null;
+  const toastMessages: ToastMessage[] = [
+    ...(error ? [{ id: "error", variant: "destructive" as const, message: error }] : []),
+    ...(success ? [{ id: "success", variant: "success" as const, message: success }] : []),
+    ...warnings.slice(0, 2).map((warning, index) => ({
+      id: `warning-${index}`,
+      variant: "warning" as const,
+      message: warning,
+    })),
+  ];
 
   const recentLists = useMemo<RecentList[]>(() => {
     const current: RecentList[] =
@@ -451,25 +482,7 @@ export default function AutoSchedulePage() {
           ]
         : [];
 
-    return [
-      ...current,
-      {
-        id: "approved-sample",
-        period: "01.05.2026 - 31.05.2026",
-        department: selectedDepartment?.name ?? "Ameliyathane",
-        createdAt: "02.05.2026 14:20",
-        createdBy: "Admin",
-        status: "approved",
-      },
-      {
-        id: "draft-sample",
-        period: "01.04.2026 - 30.04.2026",
-        department: selectedDepartment?.name ?? "Ameliyathane",
-        createdAt: "28.04.2026 10:15",
-        createdBy: "Admin",
-        status: "draft",
-      },
-    ];
+    return current;
   }, [endDate, rows.length, selectedDepartment?.name, startDate]);
 
   const handleGenerate = async () => {
@@ -579,6 +592,24 @@ export default function AutoSchedulePage() {
             }
           }
 
+          @keyframes autoToastLifecycle {
+            0% {
+              opacity: 0;
+              transform: translateY(-8px) scale(0.98);
+            }
+
+            10%,
+            82% {
+              opacity: 1;
+              transform: translateY(0) scale(1);
+            }
+
+            100% {
+              opacity: 0;
+              transform: translateY(-6px) scale(0.98);
+            }
+          }
+
           .auto-modal-control {
             transform: translateY(0) scale(1);
             transition:
@@ -665,6 +696,10 @@ export default function AutoSchedulePage() {
             animation: autoSpin 780ms linear infinite;
           }
 
+          .auto-toast-alert {
+            animation: autoToastLifecycle 4200ms ease both;
+          }
+
           .auto-shift-more {
             transition:
               transform 150ms ease,
@@ -737,60 +772,87 @@ export default function AutoSchedulePage() {
             transform: scale(0.96);
           }
 
-          .auto-tooltip-wrap:hover .auto-tooltip-content,
-          .auto-tooltip-wrap:focus-within .auto-tooltip-content {
+          .auto-info-tooltip::before {
+            content: "";
+            position: absolute;
+            top: -6px;
+            left: 9px;
+            width: 10px;
+            height: 10px;
+            transform: rotate(45deg);
+            border-left: 1px solid #dbe4ef;
+            border-top: 1px solid #dbe4ef;
+            background: rgba(255, 255, 255, 0.98);
+          }
+
+          .auto-info-tooltip > strong {
+            display: block;
+            margin-bottom: 5px;
+            color: #122340;
+            font-size: 13px;
+            font-weight: 700;
+          }
+
+          .auto-info-tooltip p {
+            margin: 0;
+            color: #64748b;
+            font-weight: 600;
+          }
+
+          .auto-info-badge-wrap:hover .auto-info-tooltip,
+          .auto-info-badge-wrap:focus-within .auto-info-tooltip {
             opacity: 1 !important;
-            transform: translate(-50%, -6px) scale(1) !important;
-            pointer-events: auto !important;
+            visibility: visible !important;
+            transform: translateY(0) !important;
+          }
+
+          .auto-date-native::-webkit-calendar-picker-indicator {
+            display: none;
+            opacity: 0;
+          }
+
+          .auto-date-native {
+            color-scheme: light;
           }
         `,
       }}
     />
-    <main style={styles.main}>
-      <header style={styles.pageHeader}>
-        <div style={styles.titleGroup}>
-          <span style={styles.pageIcon}>
-            <CalendarDays size={24} />
-          </span>
-          <div>
-            <h1 style={styles.pageTitle}>Otomatik Liste Oluştur</h1>
-            <p style={styles.pageSubtitle}>Seçilen birim için otomatik vardiya listesi oluşturun.</p>
-          </div>
-        </div>
-
-        <div style={styles.headerActions}>
-          <div style={styles.searchBox}>
-            <Search size={16} color="#71809b" />
-            <span style={styles.searchPlaceholder}>Ara...</span>
-            <span style={styles.searchShortcut}>
-              <Keyboard size={12} />
-              K
-            </span>
-          </div>
-          <button type="button" style={styles.iconButton} aria-label="Bildirimler">
-            <Bell size={17} />
-            <span style={styles.notificationBadge}>3</span>
-          </button>
-          <div style={styles.userAvatar}>A</div>
-          <div>
-            <p style={styles.userName}>Admin</p>
-            <p style={styles.userRole}>Süper Yönetici</p>
-          </div>
-          <ChevronDown size={16} color="#64748b" />
+    <main data-graphic-language="shadcn-ops" style={styles.main}>
+      <header className="mb-5 flex shrink-0 items-start justify-between gap-4 max-md:flex-col">
+        <div className="min-w-0">
+          <h1 className="font-heading text-[26px] font-extrabold leading-tight tracking-normal text-slate-950">
+            Otomatik Liste
+          </h1>
+          <p className="mt-1 text-[15px] font-semibold leading-6 text-slate-500">
+            Birim, tarih aralığı ve planlama kurallarına göre vardiya taslağı üretin.
+          </p>
         </div>
       </header>
 
-      {(error || success || warnings.length > 0) && (
-        <div style={styles.messageStack}>
-          {error && <p style={styles.errorMessage}>{error}</p>}
-          {success && <p style={styles.successMessage}>{success}</p>}
-          {warnings.slice(0, 2).map((warning, index) => (
-            <p key={`${warning}-${index}`} style={styles.warningMessage}>
-              {warning}
-            </p>
-          ))}
-        </div>
-      )}
+      {toastMessages.length > 0
+        ? createPortal(
+            <div
+              data-testid="auto-schedule-toast-region"
+              className="pointer-events-none fixed left-1/2 top-6 z-[10000] grid max-w-[calc(100vw-32px)] -translate-x-1/2 gap-2"
+              style={styles.toastRegion}
+            >
+              {toastMessages.map((toast) => {
+                const Icon = toast.variant === "success" ? Check : toast.variant === "warning" ? Info : X;
+                return (
+                  <Alert
+                    key={toast.id}
+                    variant={toast.variant}
+                    className="auto-toast-alert pointer-events-auto w-fit max-w-[calc(100vw-32px)] whitespace-nowrap shadow-lg"
+                  >
+                    <Icon className="size-4" />
+                    <AlertDescription>{toast.message}</AlertDescription>
+                  </Alert>
+                );
+              })}
+            </div>,
+            document.body
+          )
+        : null}
 
       <div style={styles.contentGrid}>
         <div style={styles.leftColumn}>
@@ -800,6 +862,11 @@ export default function AutoSchedulePage() {
                 <Copy size={15} />
               </span>
               <h2 style={styles.panelTitle}>Liste Oluştur</h2>
+              <TooltipBadge
+                text="Otomatik oluşturulan liste taslak olarak oluşturulur. Onay sürecinden geçtikten sonra kesinleşir."
+                label="Liste oluşturma bilgilendirmesi"
+                title="Liste rehberi"
+              />
             </div>
 
             <label style={styles.fieldLabel}>
@@ -843,6 +910,7 @@ export default function AutoSchedulePage() {
                   <input
                     ref={startDateInputRef}
                     type="date"
+                    className="auto-date-native"
                     style={styles.dateInput}
                     value={startDate}
                     onChange={(event) => setStartDate(event.target.value)}
@@ -869,6 +937,7 @@ export default function AutoSchedulePage() {
                   <input
                     ref={endDateInputRef}
                     type="date"
+                    className="auto-date-native"
                     style={styles.dateInput}
                     value={endDate}
                     onChange={(event) => setEndDate(event.target.value)}
@@ -908,18 +977,6 @@ export default function AutoSchedulePage() {
               </div>
             </div>
 
-            <div style={styles.infoBox}>
-              <span style={styles.infoIcon}>
-                <Info size={14} />
-              </span>
-              <div>
-                <strong style={styles.infoTitle}>Bilgilendirme</strong>
-                <p style={styles.infoText}>
-                  Otomatik oluşturulan liste taslak olarak oluşturulur. Onay sürecinden geçtikten sonra kesinleşir.
-                </p>
-              </div>
-            </div>
-
             <button
               type="button"
               className="auto-panel-action"
@@ -930,10 +987,11 @@ export default function AutoSchedulePage() {
                 opacity: generating || loadingDepartments ? 0.7 : 1,
               }}
             >
-              <Play size={15} fill="none" />
-              {generating ? "Liste oluşturuluyor..." : "Otomatik Liste Oluştur"}
+              {generating ? <Spinner label="Liste oluşturuluyor" /> : <Play size={15} fill="none" />}
+              {generating ? "Liste oluşturuluyor..." : "Listeyi oluştur"}
             </button>
           </section>
+
         </div>
 
         <div style={styles.rightColumn}>
@@ -945,18 +1003,19 @@ export default function AutoSchedulePage() {
                     <Copy size={15} />
                   </span>
                   <h2 style={styles.panelTitle}>Vardiya Tipleri</h2>
+                  <TooltipBadge text="Bu birim için tanımlı vardiya tipleri ve saat aralıkları." label="Vardiya tipi açıklaması" title="Vardiya rehberi" />
                 </div>
-                <p style={styles.panelDescription}>Bu birim için tanımlı vardiya tipleri ve saat aralıkları.</p>
               </div>
               <div style={styles.shiftHeaderActions}>
                 <button
                   type="button"
                   className="auto-panel-action"
-                  style={styles.secondaryButton}
+                  style={styles.addShiftIconButton}
                   onClick={openShiftTypeModal}
+                  aria-label="Yeni vardiya tipi"
+                  title="Yeni vardiya tipi"
                 >
-                  <Plus size={17} />
-                  Yeni Vardiya Tipi
+                  <Plus size={18} />
                 </button>
                 <button
                   type="button"
@@ -967,109 +1026,73 @@ export default function AutoSchedulePage() {
                   aria-label="Vardiya tiplerini yenile"
                   title="Vardiya tiplerini yenile"
                 >
-                  <RefreshCw className={loadingShiftTypes ? "auto-spin-icon" : undefined} size={17} />
+                  {loadingShiftTypes ? (
+                    <Spinner label="Vardiya tipleri yükleniyor" />
+                  ) : (
+                    <RefreshCw size={17} />
+                  )}
                 </button>
               </div>
             </div>
 
-            <div style={styles.statsGrid}>
-              <StatCard value={shiftTypeCounts.total} label="Toplam" tone="blue" />
-              <StatCard value={shiftTypeCounts.day} label="Gündüz" tone="green" />
-              <StatCard value={shiftTypeCounts.night} label="Gece" tone="purple" />
-              <StatCard value={shiftTypeCounts.duty} label="Nöbet" tone="orange" />
-            </div>
-
             <div style={styles.shiftList}>
               {loadingShiftTypes ? (
-                <p style={styles.emptyText}>Vardiya tipleri yükleniyor...</p>
+                <p style={styles.emptyText}>
+                  <Spinner label="Vardiya tipleri yükleniyor" />
+                  Vardiya tipleri yükleniyor...
+                </p>
               ) : shiftTypes.length === 0 ? (
                 <p style={styles.emptyText}>Kayıtlı vardiya tipi bulunamadı.</p>
               ) : (
-                shiftTypes.map((shiftType) => (
-                  <div key={shiftType.id} style={styles.shiftRow}>
-                    <span style={{ ...styles.shiftAccent, background: shiftType.color }} />
-                    <div style={styles.shiftNameBlock}>
-                      <strong style={styles.shiftName}>{shiftType.name}</strong>
-                      <span style={styles.shiftTime}>
-                        {shiftType.startTime.slice(0, 5)} - {shiftType.endTime.slice(0, 5)}
-                      </span>
-                    </div>
-                    <span
-                      style={{
-                        ...styles.kindBadge,
-                        background:
-                          getShiftKind(shiftType) === "Nöbet"
-                            ? "#fff0c7"
-                            : getShiftKind(shiftType) === "Gece"
-                              ? "#ede9fe"
-                              : "#dcfce7",
-                        color:
-                          getShiftKind(shiftType) === "Nöbet"
-                            ? "#c47d00"
-                            : getShiftKind(shiftType) === "Gece"
-                              ? "#6d28d9"
-                              : "#15803d",
-                      }}
-                    >
-                      {getShiftKind(shiftType)}
-                    </span>
-                    <div style={styles.durationBlock}>
-                      <span>Süre</span>
-                      <strong>{getShiftDuration(shiftType)} saat</strong>
-                    </div>
-                    <div style={styles.moreMenuWrap}>
-                      <button
-                        type="button"
-                        className="auto-shift-more"
-                        style={styles.plainIconButton}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setOpenShiftMenuId((current) => (current === shiftType.id ? null : shiftType.id));
-                        }}
-                        aria-label={`${shiftType.name} işlemleri`}
-                        aria-haspopup="menu"
-                        aria-expanded={openShiftMenuId === shiftType.id}
-                      >
-                        <MoreVertical size={18} />
-                      </button>
+                <>
+                  <div style={styles.shiftSeparator} aria-hidden="true" />
+                  {shiftTypes.map((shiftType) => {
+                    return (
+                      <div key={shiftType.id} style={styles.shiftRow}>
+                        <span style={{ ...styles.shiftAccent, background: shiftType.color }} />
+                        <div style={styles.shiftNameBlock}>
+                          <strong style={styles.shiftName}>{shiftType.name}</strong>
+                          <span style={styles.shiftTime}>Takvim rengi {shiftType.color.toLocaleUpperCase("tr-TR")}</span>
+                        </div>
+                        <span style={styles.shiftTimeRange}>
+                          <Clock size={14} />
+                          {shiftType.startTime.slice(0, 5)} - {shiftType.endTime.slice(0, 5)}
+                        </span>
+                        <div style={styles.durationBlock}>
+                          <strong>{getShiftDuration(shiftType)} saat</strong>
+                        </div>
+                        <div style={styles.moreMenuWrap}>
+                          <button
+                            type="button"
+                            className="auto-shift-more"
+                            style={styles.plainIconButton}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              const rect = event.currentTarget.getBoundingClientRect();
+                              setOpenShiftMenuId((current) => {
+                                if (current === shiftType.id) {
+                                  setShiftMenuPosition(null);
+                                  return null;
+                                }
 
-                      {openShiftMenuId === shiftType.id ? (
-                        <div style={styles.shiftActionMenu} role="menu">
-                          <button
-                            type="button"
-                            className="auto-shift-action"
-                            style={styles.shiftActionItem}
-                            onClick={() => editShiftType(shiftType)}
-                            role="menuitem"
+                                setShiftMenuPosition({
+                                  top: Math.min(window.innerHeight - 12, rect.bottom + 8),
+                                  left: Math.min(window.innerWidth - 12, rect.right),
+                                });
+                                return shiftType.id;
+                              });
+                            }}
+                            aria-label={`${shiftType.name} işlemleri`}
+                            aria-haspopup="menu"
+                            aria-expanded={openShiftMenuId === shiftType.id}
                           >
-                            <Pencil size={15} />
-                            Düzenle
-                          </button>
-                          <button
-                            type="button"
-                            className="auto-shift-action"
-                            style={styles.shiftActionItem}
-                            onClick={() => void duplicateShiftType(shiftType)}
-                            role="menuitem"
-                          >
-                            <Copy size={15} />
-                            Kopyala
-                          </button>
-                          <button
-                            type="button"
-                            className="auto-shift-action auto-shift-action-danger"
-                            style={{ ...styles.shiftActionItem, ...styles.shiftActionItemDanger }}
-                            onClick={() => void removeShiftType(shiftType.id)}
-                            role="menuitem"
-                          >
-                            <Trash2 size={15} />
-                            Kaldır
+                            <MoreVertical size={18} />
                           </button>
                         </div>
-                      ) : null}
-                    </div>
-                  </div>
-                ))
+                      </div>
+                    );
+                  })}
+                </>
               )}
             </div>
           </section>
@@ -1086,44 +1109,46 @@ export default function AutoSchedulePage() {
             </div>
 
             <div style={styles.recentTable}>
-              <div style={styles.recentHead}>
-                <span>Dönem</span>
-                <span>Birim</span>
-                <span>Oluşturulma</span>
-                <span>Oluşturan</span>
-                <span>Durum</span>
-                <span>İşlemler</span>
-              </div>
-
-              {recentLists.map((list) => (
-                <div key={list.id} style={styles.recentRow}>
-                  <span>{list.period}</span>
-                  <span>{list.department}</span>
-                  <span>{list.createdAt}</span>
-                  <span>{list.createdBy}</span>
-                  <span>
-                    <span
-                      style={{
-                        ...styles.statusBadge,
-                        background: list.status === "approved" ? "#dcfce7" : "#e0e7ff",
-                        color: list.status === "approved" ? "#15803d" : "#3157d8",
-                      }}
-                    >
-                      {list.status === "approved" ? "Onaylandı" : "Taslak"}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={list.id === "current-draft" ? () => void handleCommit() : undefined}
-                    disabled={list.id === "current-draft" && committing}
-                    style={styles.moreButton}
-                    aria-label={list.id === "current-draft" ? "Taslağı kaydet" : "Liste işlemleri"}
-                    title={list.id === "current-draft" ? "Taslağı kaydet" : "Liste işlemleri"}
-                  >
-                    <MoreVertical size={16} />
-                  </button>
+              {recentLists.length === 0 ? (
+                <div style={styles.recentEmptyState}>
+                  <Info size={16} />
+                  <span>Oluşturulan listeler burada görüntülenecek.</span>
                 </div>
-              ))}
+              ) : (
+                recentLists.map((list) => (
+                  <div key={list.id} style={styles.recentRow}>
+                    <span>{list.period}</span>
+                    <span>{list.department}</span>
+                    <span>{list.createdAt}</span>
+                    <span>{list.createdBy}</span>
+                    <span>
+                      <span
+                        style={{
+                          ...styles.statusBadge,
+                          background: list.status === "approved" ? "#dcfce7" : "#e0e7ff",
+                          color: list.status === "approved" ? "#15803d" : "#3157d8",
+                        }}
+                      >
+                        {list.status === "approved" ? "Onaylandı" : "Taslak"}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={list.id === "current-draft" ? () => void handleCommit() : undefined}
+                      disabled={list.id === "current-draft" && committing}
+                      style={styles.moreButton}
+                      aria-label={list.id === "current-draft" ? "Taslağı kaydet" : "Liste işlemleri"}
+                      title={list.id === "current-draft" ? "Taslağı kaydet" : "Liste işlemleri"}
+                    >
+                      {list.id === "current-draft" && committing ? (
+                        <Spinner label="Taslak kaydediliyor" />
+                      ) : (
+                        <MoreVertical size={16} />
+                      )}
+                    </button>
+                  </div>
+                ))
+              )}
             </div>
 
             {meta && (
@@ -1137,6 +1162,53 @@ export default function AutoSchedulePage() {
           </section>
         </div>
       </div>
+
+      {activeShiftMenu && shiftMenuPosition
+        ? createPortal(
+            <div
+              data-testid="shift-action-menu"
+              style={{
+                ...styles.shiftActionMenu,
+                top: shiftMenuPosition.top,
+                left: shiftMenuPosition.left,
+              }}
+              role="menu"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button
+                type="button"
+                className="auto-shift-action"
+                style={styles.shiftActionItem}
+                onClick={() => editShiftType(activeShiftMenu)}
+                role="menuitem"
+              >
+                <Pencil size={15} />
+                Düzenle
+              </button>
+              <button
+                type="button"
+                className="auto-shift-action"
+                style={styles.shiftActionItem}
+                onClick={() => void duplicateShiftType(activeShiftMenu)}
+                role="menuitem"
+              >
+                <Copy size={15} />
+                Kopyala
+              </button>
+              <button
+                type="button"
+                className="auto-shift-action auto-shift-action-danger"
+                style={{ ...styles.shiftActionItem, ...styles.shiftActionItemDanger }}
+                onClick={() => void removeShiftType(activeShiftMenu.id)}
+                role="menuitem"
+              >
+                <Trash2 size={15} />
+                Kaldır
+              </button>
+            </div>,
+            document.body
+          )
+        : null}
 
       {isShiftModalOpen && (
         <div style={styles.modalBackdrop} role="presentation">
@@ -1345,36 +1417,29 @@ function RuleToggle({
   );
 }
 
-function StatCard({ value, label, tone }: { value: number; label: string; tone: "blue" | "green" | "purple" | "orange" }) {
-  const toneStyles = {
-    blue: { icon: "#315fe8", bg: "#eef3ff" },
-    green: { icon: "#16a34a", bg: "#ecfdf3" },
-    purple: { icon: "#7c3aed", bg: "#f3e8ff" },
-    orange: { icon: "#f97316", bg: "#fff3e8" },
-  }[tone];
-  const Icon = tone === "blue" ? Copy : tone === "green" ? SlidersHorizontal : tone === "purple" ? Clock : BriefcaseBusiness;
-
-  return (
-    <div style={styles.statCard}>
-      <span style={{ ...styles.statIcon, background: toneStyles.bg, color: toneStyles.icon }}>
-        <Icon size={16} />
-      </span>
-      <span style={styles.statValue}>{value}</span>
-      <span style={styles.statLabel}>{label}</span>
-    </div>
-  );
-}
-
 const styles: Record<string, React.CSSProperties> = {
   main: {
-    minHeight: "100%",
-    padding: "26px 30px",
+    height: "100%",
+    maxHeight: "100vh",
+    padding: 24,
     boxSizing: "border-box",
     overflow: "auto",
-    background:
-      "radial-gradient(circle at 12% 8%, rgba(76, 111, 255, 0.06), transparent 28%), linear-gradient(180deg, #f8fbff 0%, #f3f7fd 100%)",
-    color: "#0f1f46",
-    fontFamily: "'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    background: "#f8fafc",
+    color: "#0f172a",
+    display: "flex",
+    flexDirection: "column",
+  },
+  toastRegion: {
+    position: "fixed",
+    top: 24,
+    left: "50%",
+    zIndex: 10000,
+    width: "fit-content",
+    maxWidth: "calc(100vw - 32px)",
+    display: "grid",
+    gap: 8,
+    transform: "translateX(-50%)",
+    pointerEvents: "none",
   },
   pageHeader: {
     display: "flex",
@@ -1499,61 +1564,33 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 600,
     color: "#71809b",
   },
-  messageStack: {
-    display: "grid",
-    gap: 8,
-    marginBottom: 16,
-  },
-  errorMessage: {
-    margin: 0,
-    padding: "10px 14px",
-    borderRadius: 10,
-    background: "#fff1f2",
-    color: "#dc2626",
-    fontSize: 13,
-    fontWeight: 700,
-  },
-  successMessage: {
-    margin: 0,
-    padding: "10px 14px",
-    borderRadius: 10,
-    background: "#ecfdf5",
-    color: "#047857",
-    fontSize: 13,
-    fontWeight: 700,
-  },
-  warningMessage: {
-    margin: 0,
-    padding: "10px 14px",
-    borderRadius: 10,
-    background: "#fffbeb",
-    color: "#92400e",
-    fontSize: 13,
-    fontWeight: 700,
-  },
   contentGrid: {
     display: "grid",
-    gridTemplateColumns: "minmax(520px, 1.1fr) minmax(470px, 0.9fr)",
-    gap: 20,
+    gridTemplateColumns: "minmax(420px, 0.95fr) minmax(520px, 1.05fr)",
+    gap: 16,
     alignItems: "stretch",
+    flex: 1,
+    minHeight: 0,
+    overflow: "visible",
   },
   leftColumn: {
     display: "grid",
-    gap: 18,
-    alignContent: "stretch",
+    minHeight: 0,
   },
   rightColumn: {
     display: "grid",
-    gridTemplateRows: "auto minmax(0, 1fr)",
-    gap: 18,
+    gridTemplateRows: "minmax(0, 0.92fr) minmax(0, 1.08fr)",
+    gap: 16,
     minHeight: 0,
   },
   panel: {
+    minHeight: 0,
+    overflow: "auto",
     borderRadius: 12,
     border: "1px solid #dfe7f4",
     background: "rgba(255,255,255,0.94)",
     boxShadow: "0 18px 38px rgba(30,64,175,0.06)",
-    padding: "28px 30px",
+    padding: "22px 24px",
   },
   cardTitleRow: {
     display: "inline-flex",
@@ -1578,16 +1615,10 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 800,
     color: "#111d44",
   },
-  panelDescription: {
-    margin: "11px 0 0",
-    fontSize: 13,
-    fontWeight: 500,
-    color: "#657491",
-  },
   fieldLabel: {
     display: "grid",
     gap: 9,
-    marginTop: 24,
+    marginTop: 18,
     fontSize: 12,
     fontWeight: 800,
     color: "#101a3c",
@@ -1656,7 +1687,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontFamily: "inherit",
   },
   rulesPanel: {
-    marginTop: 24,
+    marginTop: 18,
     border: "1px solid #dfe7f4",
     borderRadius: 10,
     background: "linear-gradient(180deg, #ffffff 0%, #fbfdff 100%)",
@@ -1721,43 +1752,9 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 900,
     lineHeight: 1,
   },
-  infoBox: {
-    display: "flex",
-    gap: 12,
-    marginTop: 28,
-    padding: "20px 18px",
-    borderRadius: 10,
-    border: "1px solid #bed1ff",
-    background: "linear-gradient(90deg, #eaf2ff 0%, #f3f7ff 100%)",
-  },
-  infoIcon: {
-    width: 18,
-    height: 18,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: "50%",
-    background: "#315fe8",
-    color: "#ffffff",
-    flexShrink: 0,
-  },
-  infoTitle: {
-    display: "block",
-    fontSize: 12,
-    fontWeight: 800,
-    color: "#2456e8",
-    marginBottom: 5,
-  },
-  infoText: {
-    margin: 0,
-    fontSize: 11,
-    lineHeight: 1.55,
-    fontWeight: 600,
-    color: "#1c2b50",
-  },
   primaryButton: {
-    marginTop: 26,
-    height: 50,
+    marginTop: 18,
+    height: 44,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
@@ -1794,14 +1791,17 @@ const styles: Record<string, React.CSSProperties> = {
     minHeight: 0,
     overflow: "auto",
   },
-  recentHead: {
-    display: "grid",
-    gridTemplateColumns: "1.28fr 0.92fr 1.08fr 0.76fr 0.7fr 58px",
-    gap: 12,
-    padding: "0 0 12px",
-    borderBottom: "1px solid #e4ebf6",
-    color: "#63718d",
-    fontSize: 11,
+  recentEmptyState: {
+    minHeight: 92,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    borderRadius: 10,
+    border: "1px solid #dbeafe",
+    background: "#eff6ff",
+    color: "#1d4ed8",
+    fontSize: 13,
     fontWeight: 800,
   },
   recentRow: {
@@ -1840,13 +1840,14 @@ const styles: Record<string, React.CSSProperties> = {
   },
   recentPanel: {
     minHeight: 0,
+    overflow: "hidden",
     display: "flex",
     flexDirection: "column",
     borderRadius: 12,
     border: "1px solid #dfe7f4",
     background: "rgba(255,255,255,0.94)",
     boxShadow: "0 18px 38px rgba(30,64,175,0.06)",
-    padding: "24px 26px",
+    padding: "20px 22px",
   },
   metaStrip: {
     display: "flex",
@@ -1860,41 +1861,41 @@ const styles: Record<string, React.CSSProperties> = {
     color: "#64748b",
   },
   shiftPanel: {
-    minHeight: 430,
+    minHeight: 0,
+    overflow: "visible",
     display: "flex",
     flexDirection: "column",
     borderRadius: 12,
     border: "1px solid #dfe7f4",
     background: "rgba(255,255,255,0.94)",
     boxShadow: "0 18px 38px rgba(30,64,175,0.06)",
-    padding: "26px 26px",
+    padding: "20px 22px",
   },
   shiftPanelHeader: {
     display: "flex",
     alignItems: "flex-start",
     justifyContent: "space-between",
     gap: 18,
-    marginBottom: 28,
+    marginBottom: 12,
   },
   shiftHeaderActions: {
     display: "flex",
     alignItems: "center",
     gap: 12,
   },
-  secondaryButton: {
-    height: 42,
+  addShiftIconButton: {
+    width: 38,
+    height: 38,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
-    padding: "0 17px",
     borderRadius: 8,
     border: "none",
     background: "linear-gradient(135deg, #653ff4 0%, #3157e8 100%)",
     color: "#ffffff",
-    fontSize: 13,
-    fontWeight: 800,
+    boxShadow: "0 12px 22px rgba(49, 87, 232, 0.18)",
     cursor: "pointer",
+    padding: 0,
   },
   squareButton: {
     width: 42,
@@ -1908,56 +1909,26 @@ const styles: Record<string, React.CSSProperties> = {
     color: "#2456e8",
     cursor: "pointer",
   },
-  statsGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-    gap: 14,
-    marginBottom: 20,
-  },
-  statCard: {
-    height: 72,
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-    borderRadius: 8,
-    border: "1px solid #dfe7f4",
-    background: "linear-gradient(180deg, #ffffff 0%, #f8fbff 100%)",
-    color: "#16254b",
-    boxShadow: "0 10px 22px rgba(30,64,175,0.04)",
-  },
-  statIcon: {
-    width: 36,
-    height: 36,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 10,
-    flex: "0 0 auto",
-  },
-  statValue: {
-    fontSize: 18,
-    lineHeight: 1,
-    fontWeight: 800,
-    color: "#3157e8",
-  },
-  statLabel: {
-    fontSize: 11,
-    fontWeight: 700,
-    color: "#243754",
-  },
   shiftList: {
     display: "grid",
-    gap: 14,
+    gap: 7,
     flex: 1,
     minHeight: 0,
     overflowY: "auto",
     paddingRight: 3,
   },
+  shiftSeparator: {
+    height: 1,
+    background: "#e2e8f0",
+    margin: "0 0 3px",
+  },
   emptyText: {
     margin: 0,
     padding: "24px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 9,
     borderRadius: 10,
     background: "#f8fbff",
     color: "#64748b",
@@ -1966,54 +1937,58 @@ const styles: Record<string, React.CSSProperties> = {
   },
   shiftRow: {
     position: "relative",
-    minHeight: 78,
+    minHeight: 52,
     display: "grid",
-    gridTemplateColumns: "8px 1fr auto 92px 28px",
+    gridTemplateColumns: "5px minmax(170px, 1.2fr) 150px 84px 48px",
     alignItems: "center",
-    gap: 18,
-    border: "1px solid #dfe7f4",
+    gap: 12,
+    border: "1px solid #e2e8f0",
     borderRadius: 9,
     background: "#ffffff",
-    padding: "10px 16px 10px 0",
-    boxShadow: "0 9px 20px rgba(30,64,175,0.035)",
+    padding: "6px 12px 6px 0",
+    boxShadow: "0 12px 26px rgba(15, 23, 42, 0.035)",
   },
   shiftAccent: {
     width: 5,
     height: "100%",
-    minHeight: 58,
+    minHeight: 40,
     borderRadius: "0 999px 999px 0",
   },
   shiftNameBlock: {
     display: "grid",
-    gap: 9,
+    gap: 3,
+    minWidth: 0,
   },
   shiftName: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: 800,
     color: "#101a3c",
   },
   shiftTime: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: 600,
-    color: "#39537a",
+    color: "#64748b",
   },
-  kindBadge: {
+  shiftTimeRange: {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    minWidth: 54,
-    height: 22,
-    padding: "0 9px",
-    borderRadius: 999,
-    fontSize: 10,
+    gap: 7,
+    height: 28,
+    borderRadius: 8,
+    border: "1px solid #e2e8f0",
+    background: "#f8fafc",
+    color: "#334155",
+    fontSize: 12,
     fontWeight: 800,
   },
   durationBlock: {
-    display: "grid",
-    gap: 7,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
     color: "#10204a",
     fontSize: 12,
-    fontWeight: 600,
+    fontWeight: 800,
   },
   plainIconButton: {
     width: 26,
@@ -2033,10 +2008,9 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: "center",
   },
   shiftActionMenu: {
-    position: "absolute",
-    top: 34,
-    right: 0,
-    zIndex: 20,
+    position: "fixed",
+    transform: "translateX(-100%)",
+    zIndex: 10000,
     width: 148,
     display: "grid",
     gap: 4,
@@ -2177,40 +2151,40 @@ const styles: Record<string, React.CSSProperties> = {
     verticalAlign: "middle",
   },
   tooltipBadge: {
-    width: 17,
-    height: 17,
+    width: 28,
+    height: 28,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: "50%",
-    border: "1px solid #b9c9f6",
-    background: "#eef4ff",
-    color: "#2456e8",
-    fontSize: 11,
+    borderRadius: 999,
+    border: "1px solid #dbe4ef",
+    background: "#f8fbff",
+    color: "#5d79dc",
+    fontSize: 12,
     lineHeight: 1,
     fontWeight: 850,
     cursor: "help",
   },
   tooltipContent: {
     position: "absolute" as const,
-    left: "50%",
-    bottom: "calc(100% + 10px)",
-    zIndex: 180,
-    width: 238,
-    padding: "9px 10px",
-    borderRadius: 8,
-    border: "1px solid rgba(185,201,246,0.9)",
-    background: "rgba(15, 31, 70, 0.96)",
-    color: "#ffffff",
-    fontSize: 11,
-    fontWeight: 650,
-    lineHeight: 1.45,
-    textAlign: "center" as const,
-    boxShadow: "0 16px 34px rgba(15,31,70,0.22)",
+    left: 0,
+    right: "auto",
+    top: "calc(100% + 10px)",
+    zIndex: 30,
+    width: "min(320px, calc(100vw - 32px))",
+    padding: 12,
+    borderRadius: 16,
+    border: "1px solid #dbe4ef",
+    background: "rgba(255, 255, 255, 0.98)",
+    color: "#5f7089",
+    fontSize: 12,
+    lineHeight: 1.5,
+    boxShadow: "0 18px 36px rgba(15, 23, 42, 0.13)",
     opacity: 0,
+    visibility: "hidden" as const,
     pointerEvents: "none" as const,
-    transform: "translate(-50%, 0) scale(0.96)",
-    transition: "opacity 160ms ease, transform 160ms ease",
+    transform: "translateY(4px)",
+    transition: "opacity 140ms ease, visibility 140ms ease, transform 140ms ease",
   },
   colorHint: {
     margin: "-4px 0 4px",

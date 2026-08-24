@@ -1196,12 +1196,12 @@ function Legend({ color, title, value }: { color: string; title: string; value: 
 
 const styles: Record<string, React.CSSProperties> = {
   page: {
-    height: "100vh",
+    height: "100%",
     display: "flex",
     flexDirection: "column",
     overflow: "hidden",
-    padding: "16px 18px 16px 10px",
-    background: "linear-gradient(135deg,#f8fbff,#f3f7ff)",
+    padding: 0,
+    background: "transparent",
     color: "#101a36",
     boxSizing: "border-box",
   },

@@ -1,0 +1,66 @@
+- generic [active] [ref=e1]:
+  - main [ref=e2]:
+    - region "MediPlan giriş ekranı" [ref=e3]:
+      - generic [ref=e4]:
+        - generic [ref=e5]:
+          - img "MediPlan" [ref=e7]
+          - generic [ref=e8]: MediPlan
+        - generic [ref=e9]:
+          - heading "Akıllı vardiya planlama ile iş yükünü dengele." [level=1] [ref=e10]: Akıllı vardiyaplanlama ileiş yükünü dengele.
+          - paragraph [ref=e11]: Adil, şeffaf ve verimli bir sistemle ekibinizin performansını artırın, süreçlerinizi kolaylaştırın.
+        - generic [ref=e12]:
+          - generic [ref=e13]:
+            - article [ref=e14]:
+              - generic [ref=e18]:
+                - heading "Akıllı Planlama" [level=2] [ref=e19]
+                - paragraph [ref=e20]: Nöbet, izin ve talepleri otomatik dengeleyin.
+            - article [ref=e21]:
+              - generic [ref=e27]:
+                - heading "Ekip Uyumu" [level=2] [ref=e28]
+                - paragraph [ref=e29]: Ekip içi iletişimi güçlendirin, uyumu artırın.
+            - article [ref=e30]:
+              - generic [ref=e35]:
+                - heading "Güvenli Altyapı" [level=2] [ref=e36]
+                - paragraph [ref=e37]: Verileriniz KVKK uyumlu altyapı ile korunur.
+            - article [ref=e38]:
+              - generic [ref=e42]:
+                - heading "Canlı Analiz" [level=2] [ref=e43]
+                - paragraph [ref=e44]: Performansı takip edin, kararları hızlandırın.
+          - generic "Güven göstergeleri" [ref=e45]:
+            - generic [ref=e46]: KVKK uyumlu
+            - generic [ref=e51]: Güvenli altyapı
+            - generic [ref=e55]: "%99.9 kesintisiz hizmet"
+      - region "Kimlik doğrulama" [ref=e60]:
+        - generic [ref=e61]:
+          - generic [ref=e62]:
+            - heading "MediPlan'a giriş yapın" [level=2] [ref=e64]
+            - tablist "Kimlik doğrulama modu" [ref=e66]:
+              - tab "Giriş yap" [selected] [ref=e67] [cursor=pointer]
+              - tab "Kayıt ol" [ref=e68] [cursor=pointer]
+          - generic [ref=e71]:
+            - generic [ref=e72]:
+              - generic [ref=e73]: E-posta veya kullanıcı adı
+              - textbox "E-posta veya kullanıcı adı" [ref=e75]:
+                - /placeholder: ornek@hastane.com veya kullaniciadi
+            - generic [ref=e76]:
+              - generic [ref=e77]: Şifre
+              - generic [ref=e78]:
+                - textbox "Şifre" [ref=e79]:
+                  - /placeholder: Şifrenizi girin
+                - button "Şifreyi göster" [ref=e80] [cursor=pointer]
+            - generic [ref=e84]:
+              - generic [ref=e85] [cursor=pointer]:
+                - checkbox "Beni hatırla" [checked] [ref=e86]
+                - generic [ref=e87]: Beni hatırla
+              - button "Şifremi unuttum?" [ref=e88] [cursor=pointer]
+            - button "Giriş yap" [ref=e89] [cursor=pointer]
+            - generic [ref=e91]: veya şununla devam et
+            - generic [ref=e95]:
+              - button "Google ile devam et" [ref=e96] [cursor=pointer]:
+                - generic [ref=e97]: G
+                - text: Google ile devam et
+              - button "Microsoft ile devam et" [ref=e98] [cursor=pointer]
+            - paragraph [ref=e104]:
+              - text: Hesabınız yok mu?
+              - button "Ücretsiz başlayın" [ref=e105] [cursor=pointer]
+  - alert [ref=e106]

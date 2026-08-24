@@ -1,12 +1,17 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   Archive,
+  Ban,
+  BriefcaseBusiness,
   CalendarDays,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Download,
+  FileText,
   Filter,
   MoreVertical,
   RefreshCw,
@@ -15,11 +20,15 @@ import {
   Trash2,
   UserRound,
   X,
-  Ban,
-  BriefcaseBusiness,
   Clock3,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiClient } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 type ApprovalStatus = "pending" | "approved" | "rejected";
 
@@ -41,8 +50,7 @@ type ApprovalRow = {
 
 const requestTypeLabel: Record<string, string> = {
   leave: "İzin",
-  unavailable: "Uygun Değil",
-  preferred_off: "Çalışmak İstemiyor",
+  unavailable: "Uygun değil",
 };
 
 const statusLabel: Record<ApprovalStatus, string> = {
@@ -51,23 +59,35 @@ const statusLabel: Record<ApprovalStatus, string> = {
   rejected: "Reddedildi",
 };
 
-const requestTypeStyle: Record<string, CSSProperties> = {
-  leave: { background: "#eff6ff", color: "#2563eb" },
-  unavailable: { background: "#f4f0ff", color: "#6d5dfc" },
-  preferred_off: { background: "#fff7ed", color: "#f97316" },
-};
-
-const statusStyle: Record<ApprovalStatus, CSSProperties> = {
-  pending: { background: "#fff7ed", color: "#d97706" },
-  approved: { background: "#ecfdf5", color: "#059669" },
-  rejected: { background: "#fff1f2", color: "#dc2626" },
-};
-
 const filterOptions: Array<{ value: "" | ApprovalStatus; label: string }> = [
-  { value: "", label: "Tüm Talepler" },
+  { value: "", label: "Tüm talepler" },
   { value: "pending", label: "Bekleyenler" },
   { value: "approved", label: "Onaylananlar" },
   { value: "rejected", label: "Reddedilenler" },
+];
+
+const requestTypeTone: Record<string, string> = {
+  leave: "border-blue-200 bg-blue-50 text-blue-700",
+  unavailable: "border-violet-200 bg-violet-50 text-violet-700",
+};
+
+const statusTone: Record<ApprovalStatus, string> = {
+  pending: "border-amber-200 bg-amber-50 text-amber-700",
+  approved: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  rejected: "border-rose-200 bg-rose-50 text-rose-700",
+};
+
+const approvalTableColumns = [
+  { key: "staff", heading: "Personel Bilgileri", width: "18%", headingAlign: "text-left", contentAlign: "text-left" },
+  { key: "type", heading: "Talep Türü", width: "12%", headingAlign: "text-center", contentAlign: "text-center" },
+  { key: "date", heading: "Tarih", width: "13%", headingAlign: "text-center", contentAlign: "text-center" },
+  { key: "shift", heading: "Vardiya", width: "10%", headingAlign: "text-center", contentAlign: "text-center" },
+  { key: "note", heading: "Not", width: "5%", headingAlign: "text-center", contentAlign: "text-center" },
+  { key: "creator", heading: "Oluşturan", width: "12%", headingAlign: "text-center", contentAlign: "text-center" },
+  { key: "status", heading: "Durum", width: "10%", headingAlign: "text-center", contentAlign: "text-center" },
+  { key: "reviewer", heading: "İnceleyen", width: "9%", headingAlign: "text-center", contentAlign: "text-center" },
+  { key: "action", heading: "İşlem", width: "8%", headingAlign: "text-center", contentAlign: "text-center" },
+  { key: "menu", heading: "", width: "3%", headingAlign: "text-center", contentAlign: "text-center" },
 ];
 
 function formatDate(date: string | null) {
@@ -77,6 +97,20 @@ function formatDate(date: string | null) {
 
 function formatDateRange(startDate: string, endDate: string) {
   return startDate === endDate ? formatDate(startDate) : `${formatDate(startDate)} - ${formatDate(endDate)}`;
+}
+
+function formatWeekday(date: string | null) {
+  if (!date) return "-";
+  return new Date(`${date}T12:00:00`).toLocaleDateString("tr-TR", { weekday: "short" });
+}
+
+function formatRequestDate(row: ApprovalRow) {
+  const dateRange = formatDateRange(row.startDate, row.endDate);
+  const weekdayRange = row.startDate === row.endDate
+    ? formatWeekday(row.startDate)
+    : `${formatWeekday(row.startDate)} - ${formatWeekday(row.endDate)}`;
+
+  return { dateRange, weekdayRange };
 }
 
 function getInitials(name: string) {
@@ -89,24 +123,55 @@ function getInitials(name: string) {
 }
 
 function RequestTypeBadge({ type }: { type: string }) {
-  const style = requestTypeStyle[type] ?? requestTypeStyle.unavailable;
-  const Icon = type === "leave" ? CalendarDays : type === "preferred_off" ? Clock3 : Ban;
+  const Icon = type === "leave" ? CalendarDays : Ban;
 
   return (
-    <span style={{ ...styles.typeBadge, ...style }}>
-      <Icon size={13} />
+    <Badge variant="outline" className={cn("gap-1.5 rounded-md px-2.5 py-1 font-semibold", requestTypeTone[type] ?? requestTypeTone.unavailable)}>
+      <Icon className="size-3.5" />
       {requestTypeLabel[type] || type}
-    </span>
+    </Badge>
+  );
+}
+
+function NotePopover({ note }: { note: string }) {
+  const [open, setOpen] = useState(false);
+  const trimmedNote = note.trim();
+
+  if (!trimmedNote) {
+    return <span className="block text-center text-sm font-semibold text-slate-300">-</span>;
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <div className="inline-flex" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 rounded-lg text-slate-500 hover:bg-indigo-50 hover:text-indigo-700"
+            aria-label="Notu görüntüle"
+            onFocus={() => setOpen(true)}
+            onBlur={() => setOpen(false)}
+          >
+            <FileText className="size-4" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="center" side="top" className="max-w-72 rounded-lg p-3 text-sm font-semibold leading-6 text-slate-600">
+          {trimmedNote}
+        </PopoverContent>
+      </div>
+    </Popover>
   );
 }
 
 function ShiftBadge({ label }: { label: string | null }) {
-  const normalized = label || "Tüm Gün";
-  const Icon = normalized.toLocaleLowerCase("tr-TR").includes("nöbet") ? Clock3 : normalized === "Tüm Gün" ? Sun : BriefcaseBusiness;
+  const normalized = label || "Tüm gün";
+  const Icon = normalized.toLocaleLowerCase("tr-TR").includes("nöbet") ? Clock3 : normalized === "Tüm gün" ? Sun : BriefcaseBusiness;
 
   return (
-    <span style={styles.shiftText}>
-      <Icon size={13} />
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-slate-600">
+      <Icon className="size-3.5 text-slate-400" />
       {normalized}
     </span>
   );
@@ -116,9 +181,61 @@ function StatusBadge({ status }: { status: ApprovalStatus }) {
   const Icon = status === "approved" ? Check : status === "rejected" ? X : Clock3;
 
   return (
-    <span style={{ ...styles.statusBadge, ...statusStyle[status] }}>
-      <Icon size={13} />
+    <Badge variant="outline" className={cn("gap-1.5 rounded-full px-2.5 py-1 font-semibold", statusTone[status])}>
+      <Icon className="size-3.5" />
       {statusLabel[status]}
+    </Badge>
+  );
+}
+
+function ApprovalActionCell({
+  status,
+  saving,
+  onApprove,
+  onReject,
+}: {
+  status: ApprovalStatus;
+  saving: boolean;
+  onApprove: () => void;
+  onReject: () => void;
+}) {
+  if (status === "pending") {
+    return (
+      <div className="flex items-center justify-center gap-2">
+        <Button
+          type="button"
+          size="icon"
+          variant="outline"
+          className="h-8 w-8 rounded-lg border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+          onClick={onApprove}
+          disabled={saving}
+          aria-label="Talebi onayla"
+        >
+          <Check className="size-4" />
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant="outline"
+          className="h-8 w-8 rounded-lg border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+          onClick={onReject}
+          disabled={saving}
+          aria-label="Talebi reddet"
+        >
+          <X className="size-4" />
+        </Button>
+      </div>
+    );
+  }
+
+  const Icon = status === "approved" ? Check : X;
+  const tone = status === "approved"
+    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+    : "border-rose-200 bg-rose-50 text-rose-700";
+
+  return (
+    <span className={cn("inline-grid h-8 w-8 place-items-center rounded-lg border", tone)} aria-label={statusLabel[status]} role="img">
+      <Icon className="size-4" />
     </span>
   );
 }
@@ -133,6 +250,7 @@ export default function ApprovalsPage() {
   const [savingId, setSavingId] = useState<number | null>(null);
   const [openActionId, setOpenActionId] = useState<number | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [showScrollHint, setShowScrollHint] = useState(true);
   const pageSize = 10;
 
   const loadRequests = useCallback(async () => {
@@ -172,11 +290,37 @@ export default function ApprovalsPage() {
     }
   };
 
+  const visibleRequestRows = useMemo(() => rows.filter((row) => row.requestType !== "preferred_off"), [rows]);
+
+  const filteredRows = useMemo(() => {
+    const normalizedSearch = searchTerm.trim().toLocaleLowerCase("tr-TR");
+    return visibleRequestRows.filter((row) => {
+      if (filterType && row.approvalStatus !== filterType) return false;
+      if (!normalizedSearch) return true;
+
+      return [
+        row.staffProfileName,
+        row.departmentName,
+        row.shiftTypeName || "Tüm gün",
+        requestTypeLabel[row.requestType] || row.requestType,
+        row.notes,
+      ]
+        .join(" ")
+        .toLocaleLowerCase("tr-TR")
+        .includes(normalizedSearch);
+    });
+  }, [filterType, searchTerm, visibleRequestRows]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+    setShowScrollHint(true);
+  }, [filterType, searchTerm, visibleRequestRows.length]);
+
   const handleReportDownload = () => {
     const headers = [
       "Personel",
       "Birim",
-      "Talep Türü",
+      "Talep türü",
       "Günler",
       "Vardiya",
       "Not",
@@ -191,7 +335,7 @@ export default function ApprovalsPage() {
         row.departmentName || "-",
         requestTypeLabel[row.requestType] || row.requestType,
         formatDateRange(row.startDate, row.endDate),
-        row.shiftTypeName || "Tüm Gün",
+        row.shiftTypeName || "Tüm gün",
         row.notes || "-",
         row.createdByName || "Sistem",
         statusLabel[row.approvalStatus],
@@ -210,29 +354,6 @@ export default function ApprovalsPage() {
     URL.revokeObjectURL(url);
   };
 
-  const filteredRows = useMemo(() => {
-    const normalizedSearch = searchTerm.trim().toLocaleLowerCase("tr-TR");
-    return rows.filter((row) => {
-      if (filterType && row.approvalStatus !== filterType) return false;
-      if (!normalizedSearch) return true;
-
-      return [
-        row.staffProfileName,
-        row.departmentName,
-        row.shiftTypeName || "Tüm Gün",
-        requestTypeLabel[row.requestType] || row.requestType,
-        row.notes,
-      ]
-        .join(" ")
-        .toLocaleLowerCase("tr-TR")
-        .includes(normalizedSearch);
-    });
-  }, [filterType, rows, searchTerm]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [filterType, searchTerm, rows.length]);
-
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const safeCurrentPage = Math.min(currentPage, totalPages);
   const pagedRows = filteredRows.slice(
@@ -241,287 +362,302 @@ export default function ApprovalsPage() {
   );
   const visibleStart = filteredRows.length === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1;
   const visibleEnd = Math.min(safeCurrentPage * pageSize, filteredRows.length);
-  const activeFilterLabel = filterOptions.find((option) => option.value === filterType)?.label ?? "Tüm Talepler";
-
+  const activeFilterLabel = filterOptions.find((option) => option.value === filterType)?.label ?? "Tüm talepler";
+  const pendingCount = visibleRequestRows.filter((row) => row.approvalStatus === "pending").length;
+  const approvedCount = visibleRequestRows.filter((row) => row.approvalStatus === "approved").length;
+  const rejectedCount = visibleRequestRows.filter((row) => row.approvalStatus === "rejected").length;
+  const totalCount = visibleRequestRows.length;
+  const maxSummaryValue = Math.max(totalCount, 1);
+  const summaryStats = [
+    {
+      label: "Bekleyen",
+      value: pendingCount,
+      note: "Karar bekliyor",
+      icon: Clock3,
+      iconClassName: "bg-amber-50 text-amber-600",
+      barClassName: "bg-amber-100",
+      fillClassName: "bg-amber-500",
+    },
+    {
+      label: "Onaylanan",
+      value: approvedCount,
+      note: "Takvime işlenebilir",
+      icon: Check,
+      iconClassName: "bg-emerald-50 text-emerald-600",
+      barClassName: "bg-emerald-100",
+      fillClassName: "bg-emerald-500",
+    },
+    {
+      label: "Reddedilen",
+      value: rejectedCount,
+      note: "İşlem kapandı",
+      icon: X,
+      iconClassName: "bg-rose-50 text-rose-600",
+      barClassName: "bg-rose-100",
+      fillClassName: "bg-rose-500",
+    },
+    {
+      label: "Toplam Talep",
+      value: totalCount,
+      note: "Tüm talepler",
+      icon: FileText,
+      iconClassName: "bg-indigo-50 text-indigo-600",
+      barClassName: "bg-indigo-100",
+      fillClassName: "bg-indigo-600",
+    },
+  ];
   return (
-    <>
-    <style
-      dangerouslySetInnerHTML={{
-        __html: `
-          .approvals-action {
-            transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease, background 150ms ease, color 150ms ease;
-          }
-          .approvals-action:hover:not(:disabled) {
-            transform: translateY(-1px);
-            border-color: #b8c6ff !important;
-            box-shadow: 0 12px 24px rgba(79, 70, 229, 0.12) !important;
-          }
-          .approvals-action:active:not(:disabled) {
-            transform: translateY(0) scale(0.97);
-          }
-          .approvals-action:disabled {
-            cursor: not-allowed;
-            opacity: 0.45;
-          }
-          .approvals-filter-option {
-            transition: transform 140ms ease, background 140ms ease, color 140ms ease;
-          }
-          .approvals-filter-option:hover {
-            transform: translateX(2px);
-            background: linear-gradient(135deg, #eef2ff 0%, #ffffff 100%) !important;
-            color: #4f46e5 !important;
-          }
-          .approvals-more-item {
-            transition: transform 140ms ease, background 140ms ease, color 140ms ease;
-          }
-          .approvals-more-item:hover {
-            transform: translateX(2px);
-            background: #f6f8ff !important;
-            color: #4f46e5 !important;
-          }
-          .approvals-more-item-danger:hover {
-            background: #fff1f2 !important;
-            color: #dc2626 !important;
-          }
-        `,
-      }}
-    />
-    <main style={styles.main}>
-      <section style={styles.pageShell}>
-        <header style={styles.header}>
-          <div style={styles.titleGroup}>
-            <span style={styles.headerIcon}>
-              <CalendarDays size={24} />
-            </span>
-            <div>
-              <h1 style={styles.pageTitle}>İzin ve Uygunluk Talepleri</h1>
-              <p style={styles.pageDesc}>
-                Personelin talep ettiği izin türlerini ve gün aralıklarını burada görüntüleyip onaylayabilir ya da reddedebilirsin.
-              </p>
-            </div>
+    <main data-graphic-language="shadcn-ops" style={styles.main}>
+      <section style={styles.pageShell} className="flex min-h-0 flex-col text-slate-950">
+        <header className="mb-5 flex shrink-0 items-start justify-between gap-4 max-md:flex-col">
+          <div className="min-w-0">
+            <h1 className="font-heading text-[26px] font-extrabold leading-tight tracking-normal text-slate-950">
+              Onay Masası
+            </h1>
+            <p className="mt-1 text-[15px] font-semibold leading-6 text-slate-500">
+              Personel taleplerini duruma göre inceleyin ve onaylayın.
+            </p>
           </div>
-          <button type="button" className="approvals-action" style={styles.reportButton} onClick={handleReportDownload}>
-            <Download size={16} />
-            Raporu İndir
-          </button>
+          <Button type="button" variant="outline" className="h-11 rounded-xl border-slate-200 bg-white px-5 text-sm font-bold shadow-sm" onClick={handleReportDownload}>
+            <Download className="size-4" />
+            Raporu indir
+          </Button>
         </header>
 
-        <section style={styles.toolbar}>
-          <div style={styles.toolbarLeft}>
-            <div
-              style={styles.filterDropdown}
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                  setFilterOpen(false);
-                }
-              }}
-            >
-              <button
-                type="button"
-                className="approvals-action"
-                style={styles.filterDropdownButton}
-                onClick={() => setFilterOpen((current) => !current)}
-                aria-haspopup="listbox"
-                aria-expanded={filterOpen}
-              >
-                <span>{activeFilterLabel}</span>
-                <ChevronDown
-                  size={16}
-                  style={{
-                    ...styles.filterDropdownChevron,
-                    transform: filterOpen ? "rotate(180deg)" : "rotate(0deg)",
-                  }}
-                />
-              </button>
-              {filterOpen ? (
-                <div style={styles.filterDropdownMenu} role="listbox">
-                  {filterOptions.map((option) => (
-                    <button
-                      key={option.label}
-                      type="button"
-                      className="approvals-filter-option"
-                      style={{
-                        ...styles.filterDropdownItem,
-                        ...(option.value === filterType ? styles.filterDropdownItemActive : {}),
-                      }}
-                      onClick={() => {
-                        setFilterType(option.value);
-                        setFilterOpen(false);
-                      }}
-                      role="option"
-                      aria-selected={option.value === filterType}
-                    >
-                      <span>{option.label}</span>
-                      {option.value === filterType ? <Check size={14} /> : null}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-            <button type="button" className="approvals-action" style={styles.refreshButton} onClick={() => void loadRequests()} aria-label="Talepleri yenile">
-              <RefreshCw size={17} />
-            </button>
-          </div>
-          <div style={styles.toolbarRight}>
-            <label style={styles.searchShell}>
-              <Search size={17} />
-              <input
-                value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
-                placeholder="Personel, birim veya talep türü ara..."
-                style={styles.searchInput}
-              />
-            </label>
-            <button type="button" className="approvals-action" onClick={() => void loadRequests()} style={styles.filterButton}>
-              <Filter size={16} />
-              Filtrele
-            </button>
-          </div>
+        <section className="mb-3 grid shrink-0 grid-cols-4 gap-3 max-lg:grid-cols-2 max-sm:grid-cols-1" aria-label="Talep durum özeti">
+          {summaryStats.map((item) => {
+            const Icon = item.icon;
+            const fillWidth = `${Math.max(8, Math.round((item.value / maxSummaryValue) * 100))}%`;
+            return (
+              <Card key={item.label} className="overflow-hidden rounded-xl border-slate-200/90 bg-white shadow-sm">
+                <CardHeader className="p-0">
+                  <div className="grid min-h-[86px] grid-cols-[44px_1fr] gap-3 px-4 py-3">
+                    <span className={cn("grid size-11 place-items-center rounded-lg shadow-sm", item.iconClassName)}>
+                      <Icon className="size-5" />
+                    </span>
+                    <div className="min-w-0 self-center">
+                      <p className="truncate text-xs font-bold text-slate-500">{item.label}</p>
+                      <p className="font-data mt-1 text-[22px] font-extrabold leading-none text-slate-950">{item.value}</p>
+                      <p className="mt-1 truncate text-xs font-semibold text-slate-500">{item.note}</p>
+                    </div>
+                  </div>
+                  <div className={cn("mx-4 mb-3 h-0.5 rounded-full", item.barClassName)}>
+                    <div className={cn("h-full rounded-full", item.fillClassName)} style={{ width: fillWidth }} />
+                  </div>
+                </CardHeader>
+              </Card>
+            );
+          })}
         </section>
 
-        {error ? <p style={styles.errorText}>{error}</p> : null}
-
         <section style={styles.tableSection}>
+          <style>{`
+            .staff-table-row {
+              transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+            }
+
+            .staff-table-row:hover {
+              transform: translateY(-1px);
+              box-shadow: inset 0 0 0 1px rgba(191, 219, 254, 0.7), 0 18px 36px -32px rgba(37, 99, 235, 0.5);
+            }
+
+            .staff-table-row:hover td {
+              background: linear-gradient(90deg, rgba(248, 251, 255, 0.98) 0%, rgba(255,255,255,0.98) 100%);
+            }
+
+            .approvals-table-scroll {
+              scrollbar-width: none;
+              -ms-overflow-style: none;
+            }
+
+            .approvals-table-scroll::-webkit-scrollbar {
+              width: 0;
+              height: 0;
+              display: none;
+            }
+
+            .approvals-scroll-hint {
+              animation: approvalsScrollHintFade 4.2s ease 1.2s forwards;
+            }
+
+            @keyframes approvalsScrollHintFade {
+              0%, 42% {
+                opacity: 1;
+                transform: translateY(0);
+              }
+              100% {
+                opacity: 0;
+                transform: translateY(8px);
+              }
+            }
+          `}</style>
+          <div style={styles.tableHeader}>
+            <div style={styles.tableTitleRow}>
+              <h2 style={styles.tableTitle}>Talep Tablosu</h2>
+            </div>
+            <div className="approvals-table-header-controls grid grid-cols-[180px_minmax(260px,1fr)_auto_auto] items-center gap-2 max-xl:grid-cols-[170px_minmax(220px,1fr)_auto_auto] max-lg:w-full max-lg:grid-cols-1" style={styles.tableHeaderControls}>
+              <div className="flex min-w-0 items-center max-sm:flex-col max-sm:items-stretch">
+                <Popover open={filterOpen} onOpenChange={setFilterOpen}>
+                  <PopoverTrigger asChild>
+                    <Button type="button" variant="outline" className="h-9 w-full justify-between rounded-lg border-slate-200 bg-white text-xs font-bold">
+                      <span className="inline-flex min-w-0 items-center gap-2">
+                        <Filter className="size-4 shrink-0 text-indigo-600" />
+                        <span className="truncate">{activeFilterLabel}</span>
+                      </span>
+                      <ChevronDown className={cn("size-4 shrink-0 text-slate-400 transition-transform", filterOpen ? "rotate-180" : "")} />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-56 rounded-lg p-1">
+                    {filterOptions.map((option) => (
+                      <button
+                        key={option.label}
+                        type="button"
+                        className={cn(
+                          "flex h-9 w-full items-center justify-between rounded-md px-2.5 text-left text-sm font-semibold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700",
+                          option.value === filterType ? "bg-indigo-50 text-indigo-700" : ""
+                        )}
+                        onClick={() => {
+                          setFilterType(option.value);
+                          setFilterOpen(false);
+                        }}
+                      >
+                        <span>{option.label}</span>
+                        {option.value === filterType ? <Check className="size-4" /> : null}
+                      </button>
+                    ))}
+                  </PopoverContent>
+                </Popover>
+              </div>
+              <div className="relative min-w-0">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={searchTerm}
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                  placeholder="Personel, birim veya talep türü ara..."
+                  className="h-9 rounded-lg border-slate-200 bg-white pl-9 text-xs font-semibold shadow-none"
+                />
+              </div>
+              <Button type="button" variant="secondary" className="h-9 rounded-lg px-4 text-xs font-bold" onClick={() => void loadRequests()}>
+                <Filter className="size-4" />
+                Filtrele
+              </Button>
+              <Button type="button" variant="outline" size="icon" className="h-9 w-9 rounded-lg border-slate-200 bg-white shadow-none" onClick={() => void loadRequests()} aria-label="Talepleri yenile">
+                <RefreshCw className="size-4" />
+              </Button>
+            </div>
+          </div>
+          {error ? (
+            <p className="mx-5 mb-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">{error}</p>
+          ) : null}
           {loading ? (
-            <p style={styles.loadingText}>Yükleniyor...</p>
+            <p style={styles.stateText}>
+              Yükleniyor...
+            </p>
           ) : (
             <>
-              <div style={styles.tableWrap}>
+              <div className="approvals-table-scroll relative" style={styles.tableWrap} onScroll={() => setShowScrollHint(false)}>
                 <table style={styles.table}>
+                  <colgroup>
+                    {approvalTableColumns.map((column) => (
+                      <col key={column.key} style={{ width: column.width }} />
+                    ))}
+                  </colgroup>
                   <thead>
                     <tr>
-                      <th style={styles.th}>Personel</th>
-                      <th style={styles.th}>Birim</th>
-                      <th style={styles.th}>Talep Türü</th>
-                      <th style={styles.th}>Günler</th>
-                      <th style={styles.th}>Vardiya</th>
-                      <th style={styles.th}>Not</th>
-                      <th style={styles.th}>Oluşturan</th>
-                      <th style={styles.th}>Durum</th>
-                      <th style={styles.th}>İnceleyen</th>
-                      <th style={{ ...styles.th, textAlign: "center" }}>İşlem</th>
-                      <th style={{ ...styles.th, width: 44 }} />
+                      {approvalTableColumns.map((column) => {
+                        const isStaffColumn = column.key === "staff";
+                        return (
+                          <th
+                            key={column.key}
+                            style={{
+                              ...styles.th,
+                              ...(isStaffColumn ? styles.staffColumnHeader : {}),
+                              textAlign: column.headingAlign === "text-center" ? "center" : "left",
+                            }}
+                          >
+                            {column.heading}
+                          </th>
+                        );
+                      })}
                     </tr>
                   </thead>
                   <tbody>
                     {pagedRows.length === 0 ? (
                       <tr>
-                        <td colSpan={11} style={styles.emptyCell}>
+                        <td colSpan={10} style={{ ...styles.td, textAlign: "center", color: "#94a3b8" }}>
                           Gösterilecek izin veya uygunluk talebi bulunamadı.
                         </td>
                       </tr>
                     ) : (
-                      pagedRows.map((row, index) => {
-                        const isPending = row.approvalStatus === "pending";
+                      pagedRows.map((row) => {
+                        const requestDate = formatRequestDate(row);
                         return (
-                          <tr
-                            key={row.id}
-                            style={{
-                              ...styles.tableRow,
-                              background: index % 2 === 0 ? "#ffffff" : "#f8fafc",
-                            }}
-                          >
-                            <td style={styles.td}>
-                              <div style={styles.personCell}>
-                                <span style={styles.avatar}>{getInitials(row.staffProfileName)}</span>
-                                <span style={styles.primaryText}>{row.staffProfileName}</span>
-                              </div>
-                            </td>
-                            <td style={styles.td}>{row.departmentName || "-"}</td>
-                            <td style={styles.td}>
-                              <RequestTypeBadge type={row.requestType} />
-                            </td>
-                            <td style={styles.td}>
-                              <span style={styles.dateCell}>
-                                <CalendarDays size={14} />
-                                {formatDateRange(row.startDate, row.endDate)}
-                              </span>
-                            </td>
-                            <td style={styles.td}>
-                              <ShiftBadge label={row.shiftTypeName} />
-                            </td>
-                            <td style={styles.td}>
-                              <span style={styles.secondaryText}>{row.notes || "-"}</span>
-                            </td>
-                            <td style={styles.td}>
-                              <div style={styles.metaCell}>
-                                <span style={styles.metaName}>
-                                  <UserRound size={13} />
-                                  {row.createdByName || "Sistem"}
+                          <tr key={row.id} className="staff-table-row" style={styles.tableRow}>
+                            <td style={{ ...styles.td, ...styles.staffColumnCell, textAlign: "left" }}>
+                              <div className="flex items-center justify-start gap-3">
+                                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-indigo-50 font-data text-xs font-extrabold text-indigo-700">
+                                  {getInitials(row.staffProfileName)}
                                 </span>
-                                <span style={styles.metaDate}>{formatDate(row.created_at?.slice(0, 10) || null)}</span>
-                              </div>
-                            </td>
-                            <td style={styles.td}>
-                              <StatusBadge status={row.approvalStatus} />
-                            </td>
-                            <td style={styles.td}>
-                              <div style={styles.metaCell}>
-                                <span>{row.reviewedByName || "-"}</span>
-                                <span style={styles.metaDate}>{row.reviewedAt ? formatDate(row.reviewedAt.slice(0, 10)) : "-"}</span>
-                              </div>
-                            </td>
-                            <td style={{ ...styles.td, textAlign: "center" }}>
-                              {isPending ? (
-                                <div style={styles.actions}>
-                                  <button
-                                    type="button"
-                                    onClick={() => void handleDecision(row.id, "approve")}
-                                    disabled={savingId === row.id}
-                                    style={styles.approveBtn}
-                                  >
-                                    Onayla
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => void handleDecision(row.id, "reject")}
-                                    disabled={savingId === row.id}
-                                    style={styles.rejectBtn}
-                                  >
-                                    Reddet
-                                  </button>
+                                <div className="grid min-w-0 gap-0.5 text-left">
+                                  <span className="truncate text-sm font-extrabold text-slate-950">{row.staffProfileName}</span>
+                                  <span className="truncate text-xs font-semibold text-slate-500">{row.departmentName || "-"}</span>
                                 </div>
-                              ) : (
-                                <span style={styles.doneButton}>İşlem Tamamlandı</span>
-                              )}
+                              </div>
+                            </td>
+                            <td style={{ ...styles.td, textAlign: "center" }}><RequestTypeBadge type={row.requestType} /></td>
+                            <td style={{ ...styles.td, textAlign: "center" }}>
+                              <div className="grid text-sm font-bold text-slate-700">
+                                <span>{requestDate.dateRange}</span>
+                                <span className="text-xs font-semibold text-slate-500">{requestDate.weekdayRange}</span>
+                              </div>
+                            </td>
+                            <td style={{ ...styles.td, textAlign: "center" }}><ShiftBadge label={row.shiftTypeName} /></td>
+                            <td style={{ ...styles.td, textAlign: "center" }}><NotePopover note={row.notes || ""} /></td>
+                            <td style={{ ...styles.td, textAlign: "center" }}>
+                              <div className="grid gap-1">
+                                <span className="inline-flex min-w-0 items-center justify-center gap-1.5 text-sm font-bold text-indigo-700">
+                                  <UserRound className="size-3.5" />
+                                  <span className="truncate">{row.createdByName || "Sistem"}</span>
+                                </span>
+                                <span className="font-data text-xs font-semibold text-slate-400">{formatDate(row.created_at?.slice(0, 10) || null)}</span>
+                              </div>
+                            </td>
+                            <td style={{ ...styles.td, textAlign: "center" }}><StatusBadge status={row.approvalStatus} /></td>
+                            <td style={{ ...styles.td, textAlign: "center" }}>
+                              <div className="grid gap-1 text-sm font-semibold text-slate-600">
+                                <span className="font-data text-xs text-slate-400">{row.reviewedAt ? formatDate(row.reviewedAt.slice(0, 10)) : "-"}</span>
+                              </div>
                             </td>
                             <td style={{ ...styles.td, textAlign: "center" }}>
-                              <div
-                                style={styles.moreMenuWrap}
-                                onBlur={(event) => {
-                                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                                    setOpenActionId(null);
-                                  }
-                                }}
-                              >
-                              <button
-                                type="button"
-                                className="approvals-action"
-                                style={styles.moreButton}
-                                aria-label="Diğer işlemler"
-                                aria-haspopup="menu"
-                                aria-expanded={openActionId === row.id}
-                                onClick={() => setOpenActionId((current) => (current === row.id ? null : row.id))}
-                              >
-                                <MoreVertical size={17} />
-                              </button>
-                              {openActionId === row.id ? (
-                                <div style={styles.moreMenu} role="menu">
-                                  <button type="button" className="approvals-more-item" style={styles.moreMenuItem} role="menuitem" onClick={() => setOpenActionId(null)}>
-                                    <Archive size={14} />
+                              <ApprovalActionCell
+                                status={row.approvalStatus}
+                                saving={savingId === row.id}
+                                onApprove={() => void handleDecision(row.id, "approve")}
+                                onReject={() => void handleDecision(row.id, "reject")}
+                              />
+                            </td>
+                            <td style={{ ...styles.td, textAlign: "center" }}>
+                              <Popover open={openActionId === row.id} onOpenChange={(open) => setOpenActionId(open ? row.id : null)}>
+                                <PopoverTrigger asChild>
+                                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-lg" aria-label="Diğer işlemler">
+                                    <MoreVertical className="size-4" />
+                                  </Button>
+                                </PopoverTrigger>
+                                <PopoverContent align="end" className="w-48 rounded-lg p-1">
+                                  <button type="button" className="flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-sm font-semibold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700" onClick={() => setOpenActionId(null)}>
+                                    <Archive className="size-4" />
                                     Arşivle
                                   </button>
-                                  <button type="button" className="approvals-more-item" style={styles.moreMenuItem} role="menuitem" onClick={() => setOpenActionId(null)}>
-                                    <RefreshCw size={14} />
-                                    Yeniden Değerlendir
+                                  <button type="button" className="flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-sm font-semibold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700" onClick={() => setOpenActionId(null)}>
+                                    <RefreshCw className="size-4" />
+                                    Yeniden değerlendir
                                   </button>
-                                  <button type="button" className="approvals-more-item approvals-more-item-danger" style={{ ...styles.moreMenuItem, ...styles.moreMenuItemDanger }} role="menuitem" onClick={() => setOpenActionId(null)}>
-                                    <Trash2 size={14} />
+                                  <button type="button" className="flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50" onClick={() => setOpenActionId(null)}>
+                                    <Trash2 className="size-4" />
                                     Sil
                                   </button>
-                                </div>
-                              ) : null}
-                              </div>
+                                </PopoverContent>
+                              </Popover>
                             </td>
                           </tr>
                         );
@@ -529,289 +665,137 @@ export default function ApprovalsPage() {
                     )}
                   </tbody>
                 </table>
+                {filteredRows.length > pageSize && showScrollHint ? (
+                  <div className="approvals-scroll-hint pointer-events-none sticky bottom-3 z-20 mx-auto grid size-9 place-items-center rounded-full border border-slate-200 bg-white/95 text-slate-500 shadow-sm" aria-label="Liste kaydırılabilir" role="img">
+                    <ChevronDown className="size-4" aria-hidden="true" />
+                  </div>
+                ) : null}
               </div>
-              <footer style={styles.tableFooter}>
-                <div style={styles.footerSummary}>
-                  <span>Toplam {filteredRows.length} personel</span>
-                  <span style={styles.footerDot}>•</span>
-                  <span>{filteredRows.length} kayıttan {visibleStart} - {visibleEnd} arası gösteriliyor</span>
+              <footer className="approvals-table-footer grid min-h-14 shrink-0 grid-cols-[1fr_auto_auto] items-center gap-3 border-t border-slate-200 bg-white/95 px-4 py-2 text-xs font-bold text-slate-500 max-md:grid-cols-1">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="truncate">Toplam {filteredRows.length} talep</span>
+                  <span className="text-slate-300">/</span>
+                  <span className="truncate">{filteredRows.length} kayıttan {visibleStart} - {visibleEnd} arası gösteriliyor</span>
                 </div>
-                <div style={styles.pagination}>
-                  <button
+                <Button type="button" variant="outline" size="sm" className="h-9 justify-self-end rounded-lg border-slate-200 bg-white text-xs font-bold max-md:justify-self-start">
+                    10 / sayfa
+                  <ChevronDown className="size-4" />
+                </Button>
+                <div className="flex items-center justify-end gap-1 max-md:justify-start">
+                  <Button
                     type="button"
-                    className="approvals-action"
-                    style={styles.pageButton}
+                    variant="outline"
+                    size="icon"
+                    className="h-9 w-9 rounded-lg border-slate-200 bg-white text-slate-500"
+                    disabled={safeCurrentPage <= 1}
                     onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-                    disabled={safeCurrentPage === 1}
+                    aria-label="Önceki sayfa"
                   >
-                    ‹
-                  </button>
-                  {Array.from({ length: totalPages }, (_, index) => index + 1)
-                    .filter((page) => page <= 5 || page === totalPages || Math.abs(page - safeCurrentPage) <= 1)
-                    .map((page, index, pages) => (
-                      <Fragment key={page}>
-                        {index > 0 && page - pages[index - 1] > 1 ? <span style={styles.pageDots}>...</span> : null}
-                        <button
-                          type="button"
-                          className="approvals-action"
-                          style={{
-                            ...styles.pageButton,
-                            ...(page === safeCurrentPage ? styles.pageButtonActive : {}),
-                          }}
-                          onClick={() => setCurrentPage(page)}
-                        >
-                          {page}
-                        </button>
-                      </Fragment>
-                    ))}
-                  <button
+                    <ChevronLeft className="size-4" />
+                  </Button>
+                  {Array.from({ length: Math.min(totalPages, 3) }, (_, pageIndex) => pageIndex + 1).map((page) => (
+                    <Button
+                      key={page}
+                      type="button"
+                      variant={safeCurrentPage === page ? "default" : "outline"}
+                      size="icon"
+                      className="h-9 w-9 rounded-lg text-xs font-bold"
+                      onClick={() => setCurrentPage(page)}
+                      aria-current={safeCurrentPage === page ? "page" : undefined}
+                    >
+                      {page}
+                    </Button>
+                  ))}
+                  <Button
                     type="button"
-                    className="approvals-action"
-                    style={styles.pageButton}
+                    variant="outline"
+                    size="icon"
+                    className="h-9 w-9 rounded-lg border-slate-200 bg-white text-slate-500"
+                    disabled={safeCurrentPage >= totalPages}
                     onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
-                    disabled={safeCurrentPage === totalPages}
+                    aria-label="Sonraki sayfa"
                   >
-                    ›
-                  </button>
+                    <ChevronRight className="size-4" />
+                  </Button>
                 </div>
-                <button type="button" className="approvals-action" style={styles.pageSelect}>
-                  10 / sayfa
-                  <ChevronDown size={14} />
-                </button>
               </footer>
             </>
           )}
         </section>
       </section>
     </main>
-    </>
   );
 }
 
 const styles: Record<string, CSSProperties> = {
   main: {
-    padding: "10px 12px",
-    fontFamily: "'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    padding: "24px 28px 18px",
+    fontFamily: "var(--font-body), Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
     height: "100%",
     minHeight: 0,
     overflow: "hidden",
     boxSizing: "border-box",
-    background: "#f1f5f9",
+    background: "transparent",
   },
   pageShell: {
     height: "100%",
     minHeight: 0,
+    width: "100%",
+    maxWidth: 1480,
+    margin: "0 auto",
     display: "flex",
     flexDirection: "column",
-    borderRadius: 18,
-    padding: "28px 26px 24px",
-    background: "linear-gradient(180deg, #ffffff 0%, #f8fbff 100%)",
-    border: "1px solid #e5edf8",
-    boxShadow: "0 18px 44px rgba(15, 23, 42, 0.08)",
-  },
-  header: {
-    display: "flex",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 20,
-    marginBottom: 34,
-  },
-  titleGroup: {
-    display: "flex",
-    alignItems: "flex-start",
-    gap: 14,
-  },
-  headerIcon: {
-    width: 48,
-    height: 48,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 12,
-    color: "#5b5cf6",
-    background: "linear-gradient(145deg, #eef2ff 0%, #f4f0ff 100%)",
-  },
-  pageTitle: {
-    fontSize: 28,
-    fontWeight: 700,
-    color: "#0f1b3d",
-    margin: "0 0 8px",
-    letterSpacing: "-0.02em",
-  },
-  pageDesc: {
-    fontSize: 13,
-    fontWeight: 600,
-    color: "#7381a3",
-    margin: 0,
-    lineHeight: 1.55,
-  },
-  reportButton: {
-    height: 40,
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 9,
-    padding: "0 18px",
-    borderRadius: 8,
-    border: "1px solid #dce6f6",
-    background: "#ffffff",
-    color: "#5b5cf6",
-    fontSize: 13,
-    fontWeight: 700,
-    cursor: "pointer",
-    boxShadow: "0 8px 18px rgba(15, 23, 42, 0.04)",
-  },
-  toolbar: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 18,
-    marginBottom: 20,
-  },
-  toolbarLeft: {
-    display: "flex",
-    alignItems: "center",
-    gap: 14,
-  },
-  toolbarRight: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    gap: 14,
-    flex: 1,
-  },
-  filterDropdown: {
-    position: "relative",
-    display: "inline-flex",
-    width: 240,
-  },
-  filterDropdownButton: {
-    width: "100%",
-    height: 42,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    borderRadius: 8,
-    border: "1px solid #dce6f6",
-    padding: "0 13px 0 16px",
-    fontSize: 13,
-    fontWeight: 700,
-    color: "#243754",
-    background: "#ffffff",
-    fontFamily: "inherit",
-    cursor: "pointer",
-    outline: "none",
-  },
-  filterDropdownChevron: {
-    color: "#52627f",
-    transition: "transform 150ms ease",
-  },
-  filterDropdownMenu: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: "calc(100% + 8px)",
-    zIndex: 30,
-    padding: 6,
-    borderRadius: 12,
-    border: "1px solid #dce6f6",
-    background: "rgba(255,255,255,0.98)",
-    boxShadow: "0 18px 38px rgba(15, 23, 42, 0.14)",
-    backdropFilter: "blur(12px)",
-  },
-  filterDropdownItem: {
-    width: "100%",
-    minHeight: 34,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    border: "none",
-    borderRadius: 9,
-    padding: "0 10px",
+    borderRadius: 0,
+    padding: 0,
     background: "transparent",
-    color: "#334155",
-    fontSize: 12,
-    fontWeight: 600,
-    fontFamily: "inherit",
-    cursor: "pointer",
-  },
-  filterDropdownItemActive: {
-    background: "linear-gradient(135deg, #eef2ff 0%, #f8fbff 100%)",
-    color: "#4f46e5",
-    boxShadow: "inset 0.5px 0 0 #5b5cf6",
-  },
-  refreshButton: {
-    height: 42,
-    width: 42,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 8,
-    border: "1px solid #dce6f6",
-    background: "#ffffff",
-    color: "#5b5cf6",
-    fontSize: 13,
-    fontWeight: 700,
-    cursor: "pointer",
-    boxShadow: "0 8px 18px rgba(15, 23, 42, 0.04)",
-  },
-  searchShell: {
-    width: "min(440px, 100%)",
-    height: 42,
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 10,
-    padding: "0 14px",
-    borderRadius: 8,
-    border: "1px solid #dce6f6",
-    background: "#ffffff",
-    color: "#8190ad",
-  },
-  searchInput: {
-    width: "100%",
-    border: "none",
-    outline: "none",
-    background: "transparent",
-    color: "#243754",
-    fontSize: 13,
-    fontWeight: 600,
-    fontFamily: "inherit",
-  },
-  filterButton: {
-    height: 42,
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 9,
-    padding: "0 18px",
-    borderRadius: 8,
-    border: "1px solid #dce6f6",
-    background: "#ffffff",
-    color: "#5b5cf6",
-    fontSize: 13,
-    fontWeight: 700,
-    cursor: "pointer",
-  },
-  errorText: {
-    margin: "0 0 12px",
-    color: "#dc2626",
-    fontSize: 13,
-    fontWeight: 700,
-  },
-  loadingText: {
-    padding: 20,
-    color: "#64748b",
+    border: "0",
+    boxShadow: "none",
   },
   tableSection: {
-    background: "#ffffff",
-    borderRadius: 12,
-    border: "1px solid #dce6f6",
-    boxShadow: "0 12px 28px rgba(15, 23, 42, 0.06)",
-    overflow: "hidden",
     flex: 1,
     minHeight: 0,
     display: "flex",
     flexDirection: "column",
+    overflow: "hidden",
+    borderRadius: 18,
+    border: "1px solid rgba(218,226,244,0.96)",
+    background: "rgba(255,255,255,0.95)",
+    boxShadow: "0 18px 42px rgba(23,37,84,0.08)",
+  },
+  tableHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 18,
+    padding: "14px 22px 12px",
+    borderBottom: "1px solid #e7edf7",
+    flexShrink: 0,
+  },
+  tableHeaderControls: {
+    flex: "1 1 760px",
+    maxWidth: 840,
+    minWidth: 0,
+  },
+  tableTitle: {
+    margin: 0,
+    color: "#111b38",
+    fontSize: 19,
+    lineHeight: 1.2,
+    fontWeight: 700,
+    letterSpacing: "-0.02em",
+  },
+  tableTitleRow: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 8,
+    position: "relative",
+  },
+  stateText: {
+    padding: 24,
+    margin: 0,
+    color: "#64748b",
+    fontSize: 13,
+    fontWeight: 600,
   },
   tableWrap: {
     flex: 1,
@@ -820,265 +804,37 @@ const styles: Record<string, CSSProperties> = {
   },
   table: {
     width: "100%",
-    borderCollapse: "collapse",
+    borderCollapse: "separate",
+    borderSpacing: 0,
   },
   th: {
     position: "sticky",
     top: 0,
     zIndex: 2,
-    padding: "18px 24px",
+    background: "linear-gradient(180deg, #fbfdff 0%, #f7faff 100%)",
+    padding: "9px 20px",
+    color: "#667391",
     fontSize: 12,
     fontWeight: 700,
-    color: "#52627f",
-    textAlign: "left",
-    borderBottom: "1px solid #e5edf8",
-    background: "#ffffff",
     whiteSpace: "nowrap",
+    borderBottom: "1px solid #e7edf7",
+  },
+  staffColumnHeader: {
+    paddingLeft: 14,
   },
   td: {
-    padding: "12px 24px",
+    padding: "13px 20px",
+    color: "#263754",
     fontSize: 13,
     fontWeight: 600,
-    color: "#465674",
-    borderBottom: "1px solid #edf2f8",
     verticalAlign: "middle",
-    whiteSpace: "nowrap",
+    borderBottom: "1px solid #edf2f8",
+    background: "#ffffff",
+  },
+  staffColumnCell: {
+    paddingLeft: 14,
   },
   tableRow: {
-    transition: "background 0.15s ease",
-  },
-  emptyCell: {
-    padding: "36px 20px",
-    textAlign: "center",
-    color: "#94a3b8",
-    fontSize: 13,
-    fontWeight: 700,
-  },
-  personCell: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 12,
-  },
-  avatar: {
-    width: 32,
-    height: 32,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 10,
-    background: "#f1edff",
-    color: "#6d5dfc",
-    fontSize: 13,
-    fontWeight: 700,
-  },
-  primaryText: {
-    fontWeight: 700,
-    color: "#0f1b3d",
-  },
-  secondaryText: {
-    color: "#64748b",
-    fontSize: 12,
-    fontWeight: 700,
-  },
-  typeBadge: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 7,
-    padding: "7px 12px",
-    fontSize: 12,
-    fontWeight: 700,
-    borderRadius: 8,
-  },
-  dateCell: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 8,
-    color: "#465674",
-  },
-  shiftText: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 8,
-    color: "#465674",
-    fontSize: 12,
-    fontWeight: 700,
-  },
-  statusBadge: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 7,
-    padding: "7px 13px",
-    fontSize: 12,
-    fontWeight: 700,
-    borderRadius: 999,
-  },
-  metaCell: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 3,
-  },
-  metaName: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 6,
-    color: "#4f46e5",
-    fontWeight: 700,
-  },
-  metaDate: {
-    color: "#7180a0",
-    fontSize: 12,
-    fontWeight: 700,
-  },
-  actions: {
-    display: "inline-flex",
-    gap: 8,
-    justifyContent: "center",
-  },
-  approveBtn: {
-    padding: "7px 12px",
-    fontSize: 12,
-    fontWeight: 700,
-    color: "#059669",
-    background: "#ecfdf5",
-    border: "1px solid #bbf7d0",
-    borderRadius: 8,
-    cursor: "pointer",
-  },
-  rejectBtn: {
-    padding: "7px 12px",
-    fontSize: 12,
-    fontWeight: 700,
-    color: "#dc2626",
-    background: "#fff1f2",
-    border: "1px solid #fecaca",
-    borderRadius: 8,
-    cursor: "pointer",
-  },
-  doneButton: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 34,
-    padding: "0 14px",
-    borderRadius: 8,
-    border: "1px solid #dce6f6",
-    background: "#ffffff",
-    color: "#465674",
-    fontSize: 12,
-    fontWeight: 700,
-  },
-  moreButton: {
-    width: 30,
-    height: 30,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    border: "none",
-    borderRadius: 8,
-    background: "transparent",
-    color: "#243754",
-    cursor: "pointer",
-  },
-  moreMenuWrap: {
-    position: "relative",
-    display: "inline-flex",
-    justifyContent: "center",
-  },
-  moreMenu: {
-    position: "absolute",
-    right: 0,
-    top: "calc(100% + 8px)",
-    zIndex: 35,
-    width: 176,
-    padding: 6,
-    borderRadius: 12,
-    border: "1px solid #dce6f6",
-    background: "rgba(255,255,255,0.98)",
-    boxShadow: "0 18px 38px rgba(15, 23, 42, 0.14)",
-    backdropFilter: "blur(12px)",
-  },
-  moreMenuItem: {
-    width: "100%",
-    minHeight: 34,
-    display: "flex",
-    alignItems: "center",
-    gap: 9,
-    border: "none",
-    borderRadius: 9,
-    padding: "0 10px",
-    background: "transparent",
-    color: "#334155",
-    fontSize: 12,
-    fontWeight: 700,
-    fontFamily: "inherit",
-    textAlign: "left",
-    cursor: "pointer",
-  },
-  moreMenuItemDanger: {
-    color: "#dc2626",
-  },
-  tableFooter: {
-    minHeight: 52,
-    display: "grid",
-    gridTemplateColumns: "1fr auto 1fr",
-    alignItems: "center",
-    gap: 16,
-    padding: "0 18px",
-    borderTop: "1px solid #dce6f6",
-    background: "#ffffff",
-    color: "#465674",
-    fontSize: 12,
-    fontWeight: 700,
-  },
-  footerSummary: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 9,
-    color: "#71809b",
-    whiteSpace: "nowrap",
-  },
-  footerDot: {
-    color: "#a8b3c7",
-  },
-  pagination: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  pageSelect: {
-    justifySelf: "end",
-    height: 34,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    padding: "0 14px",
-    borderRadius: 8,
-    border: "1px solid #dce6f6",
-    background: "#ffffff",
-    color: "#465674",
-    fontSize: 12,
-    fontWeight: 700,
-  },
-  pageButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    border: "1px solid transparent",
-    background: "#ffffff",
-    color: "#243754",
-    fontSize: 13,
-    fontWeight: 700,
-    cursor: "pointer",
-  },
-  pageButtonActive: {
-    color: "#ffffff",
-    background: "linear-gradient(135deg, #6d5dfc 0%, #4f46e5 100%)",
-    boxShadow: "0 10px 20px rgba(79, 70, 229, 0.25)",
-  },
-  pageDots: {
-    color: "#64748b",
-    fontWeight: 700,
+    cursor: "default",
   },
 };

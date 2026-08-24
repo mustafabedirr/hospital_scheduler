@@ -1,31 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
-  Bell,
-  Bookmark,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  Clock,
-  Filter,
-  LayoutGrid,
-  List,
-  Moon,
-  Plus,
-  Repeat,
-  Search,
-  Store,
-  Sun,
-  User,
-  CheckCircle2,
   AlertCircle,
   ArrowDownUp,
-  Clock3,
+  Bookmark,
   Building2,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  Filter,
+  Handshake,
+  Info,
+  Moon,
+  Plus,
+  RefreshCw,
+  Repeat,
+  Search,
+  Sparkles,
+  Store,
+  Sun,
+  UserRound,
+  UsersRound,
   X,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
 type ShiftMarketApplicant = {
   id: string;
@@ -48,6 +55,15 @@ type ShiftMarketListing = {
   status: "open" | "pending_acceptance" | "manager_approval" | "completed";
   postDate: string;
 };
+
+type FilterOption = {
+  value: string;
+  label: string;
+  icon?: ReactNode;
+};
+
+const CURRENT_USER = "Mustafa Bedir";
+const pageSize = 10;
 
 const INITIAL_LISTINGS: ShiftMarketListing[] = [
   {
@@ -76,9 +92,7 @@ const INITIAL_LISTINGS: ShiftMarketListing[] = [
     endTime: "16:00",
     durationHours: 8,
     reason: "Yoğunluk nedeniyle",
-    applicants: [
-      { id: "a3", name: "Hasan Şahin", status: "pending", date: "26 Nis 11:00" },
-    ],
+    applicants: [{ id: "a3", name: "Hasan Şahin", status: "pending", date: "26 Nis 11:00" }],
     status: "open",
     postDate: "26 Nis 09:15",
   },
@@ -106,9 +120,7 @@ const INITIAL_LISTINGS: ShiftMarketListing[] = [
     endTime: "08:00",
     durationHours: 8,
     reason: "Kişisel neden",
-    applicants: [
-      { id: "a4", name: "Zeynep Demir", status: "pending", date: "27 Nis 09:00" },
-    ],
+    applicants: [{ id: "a4", name: "Zeynep Demir", status: "pending", date: "27 Nis 09:00" }],
     status: "open",
     postDate: "27 Nis 08:20",
   },
@@ -122,9 +134,7 @@ const INITIAL_LISTINGS: ShiftMarketListing[] = [
     endTime: "16:00",
     durationHours: 8,
     reason: "Plan değişikliği",
-    applicants: [
-      { id: "a5", name: "Fatma Çelik", status: "accepted", date: "26 Nis 16:00" },
-    ],
+    applicants: [{ id: "a5", name: "Fatma Çelik", status: "accepted", date: "26 Nis 16:00" }],
     status: "manager_approval",
     postDate: "24 Nis 11:10",
   },
@@ -175,38 +185,159 @@ const INITIAL_LISTINGS: ShiftMarketListing[] = [
   },
 ];
 
-const TABS = [
-  "Tümü",
-  "Nöbet Devri",
-  "Mesai Devri",
-  "Takas İsteği",
-  "Benim İlanlarım",
-  "Talip Olduklarım",
-  "Onay Bekleyenler",
-  "Kaydedilenler",
+const tabOptions: FilterOption[] = [
+  { value: "all", label: "Tüm ilanlar", icon: <Store className="size-4" /> },
+  { value: "shift_transfer", label: "Nöbet devri", icon: <Moon className="size-4" /> },
+  { value: "overtime_transfer", label: "Mesai devri", icon: <Sun className="size-4" /> },
+  { value: "swap_request", label: "Takas isteği", icon: <Repeat className="size-4" /> },
+  { value: "mine", label: "Benim ilanlarım", icon: <UserRound className="size-4" /> },
+  { value: "saved", label: "Kaydedilenler", icon: <Bookmark className="size-4" /> },
+  { value: "manager_approval", label: "Onay bekleyenler", icon: <AlertCircle className="size-4" /> },
 ];
 
-const CURRENT_USER = "Mustafa Bedir";
+const statusOptions: FilterOption[] = [
+  { value: "all", label: "Tüm durumlar" },
+  { value: "open", label: "Açık" },
+  { value: "manager_approval", label: "Onay bekliyor" },
+  { value: "completed", label: "Tamamlandı" },
+];
+
+const sortOptions: FilterOption[] = [
+  { value: "newest", label: "En yeni" },
+  { value: "oldest", label: "En eski" },
+];
+
+const listingTypeLabel: Record<ShiftMarketListing["listingType"], string> = {
+  shift_transfer: "Nöbet devri",
+  overtime_transfer: "Mesai devri",
+  swap_request: "Takas isteği",
+};
+
+const listingTypeTone: Record<ShiftMarketListing["listingType"], string> = {
+  shift_transfer: "border-indigo-200 bg-indigo-50 text-indigo-700",
+  overtime_transfer: "border-amber-200 bg-amber-50 text-amber-700",
+  swap_request: "border-teal-200 bg-teal-50 text-teal-700",
+};
+
+const statusLabel: Record<ShiftMarketListing["status"], string> = {
+  open: "Açık",
+  pending_acceptance: "Takas",
+  manager_approval: "Onay bekliyor",
+  completed: "Tamamlandı",
+};
+
+const statusTone: Record<ShiftMarketListing["status"], string> = {
+  open: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  pending_acceptance: "border-blue-200 bg-blue-50 text-blue-700",
+  manager_approval: "border-amber-200 bg-amber-50 text-amber-700",
+  completed: "border-slate-200 bg-slate-50 text-slate-700",
+};
+
+const typeIcon: Record<ShiftMarketListing["listingType"], ReactNode> = {
+  shift_transfer: <Moon className="size-3.5" />,
+  overtime_transfer: <Sun className="size-3.5" />,
+  swap_request: <Repeat className="size-3.5" />,
+};
+
+function getInitials(name: string) {
+  return (
+    name
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toLocaleUpperCase("tr-TR"))
+      .join("") || "MB"
+  );
+}
+
+function OptionPopover({
+  label,
+  value,
+  options,
+  icon,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: FilterOption[];
+  icon: ReactNode;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = options.find((option) => option.value === value);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" className="h-9 w-full justify-between rounded-lg border-slate-200 bg-white text-xs font-bold">
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <span className="shrink-0 text-indigo-600">{icon}</span>
+            <span className="truncate">{selected?.label ?? label}</span>
+          </span>
+          <ChevronDown className={cn("size-4 shrink-0 text-slate-400 transition-transform", open ? "rotate-180" : "")} />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-60 rounded-lg p-1">
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            className={cn(
+              "flex h-9 w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-sm font-semibold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700",
+              option.value === value ? "bg-indigo-50 text-indigo-700" : ""
+            )}
+            onClick={() => {
+              onChange(option.value);
+              setOpen(false);
+            }}
+          >
+            <span className="inline-flex min-w-0 items-center gap-2">
+              {option.icon ? <span className="shrink-0">{option.icon}</span> : null}
+              <span className="truncate">{option.label}</span>
+            </span>
+            {option.value === value ? <Check className="size-4 shrink-0" /> : null}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function TypeBadge({ type }: { type: ShiftMarketListing["listingType"] }) {
+  return (
+    <Badge variant="outline" className={cn("justify-center gap-1.5 rounded-md px-2.5 py-1 font-semibold", listingTypeTone[type])}>
+      {typeIcon[type]}
+      {listingTypeLabel[type]}
+    </Badge>
+  );
+}
+
+function StatusBadge({ status }: { status: ShiftMarketListing["status"] }) {
+  const Icon = status === "completed" ? CheckCircle2 : status === "manager_approval" ? AlertCircle : Clock3;
+
+  return (
+    <Badge variant="outline" className={cn("justify-center gap-1.5 rounded-full px-2.5 py-1 font-semibold", statusTone[status])}>
+      <Icon className="size-3.5" />
+      {statusLabel[status]}
+    </Badge>
+  );
+}
 
 export default function ShiftMarketPage() {
-  const [activeTab, setActiveTab] = useState("Tümü");
   const [listings, setListings] = useState<ShiftMarketListing[]>(INITIAL_LISTINGS);
+  const [activeTab, setActiveTab] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sortOrder, setSortOrder] = useState("newest");
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const [showScrollHint, setShowScrollHint] = useState(true);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedListing, setSelectedListing] = useState<ShiftMarketListing | null>(null);
-
-  // MVP 2 & 3 States
   const [isApplying, setIsApplying] = useState(false);
   const [notification, setNotification] = useState<string | null>(null);
-  
-  // MVP 3 States
   const [showAiMatches, setShowAiMatches] = useState(false);
   const [swapShiftSelect, setSwapShiftSelect] = useState("");
-  const MOCK_AI_MATCHES = [
-    { id: "ai1", name: "Burak Yılmaz", role: "Uzman Hemşire", matchScore: 98 },
-    { id: "ai2", name: "Zeynep Demir", role: "Hemşire", matchScore: 85 },
-  ];
-
-  // Form states
   const [formType, setFormType] = useState<ShiftMarketListing["listingType"]>("shift_transfer");
   const [formDate, setFormDate] = useState("");
   const [formStart, setFormStart] = useState("");
@@ -214,39 +345,110 @@ export default function ShiftMarketPage() {
   const [formDept, setFormDept] = useState("Ameliyathane");
   const [formReason, setFormReason] = useState("");
 
-  // Filter states
-  const [searchQuery, setSearchQuery] = useState("");
-  const [filterDept, setFilterDept] = useState("Tümü");
-  const [filterStatus, setFilterStatus] = useState("Tümü");
-  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
-  const [showDeptDropdown, setShowDeptDropdown] = useState(false);
-  const [showStatusDropdown, setShowStatusDropdown] = useState(false);
-  const [showSortDropdown, setShowSortDropdown] = useState(false);
+  const departments = useMemo(() => Array.from(new Set(listings.map((listing) => listing.departmentName))), [listings]);
+  const departmentOptions = useMemo<FilterOption[]>(
+    () => [{ value: "all", label: "Tüm birimler" }, ...departments.map((department) => ({ value: department, label: department }))],
+    [departments]
+  );
 
-  // View & Bookmark states
-  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
-  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const counts = useMemo(() => {
+    const open = listings.filter((listing) => listing.status === "open").length;
+    const approval = listings.filter((listing) => listing.status === "manager_approval").length;
+    const applicants = listings.reduce((total, listing) => total + listing.applicants.length, 0);
+    return { total: listings.length, open, approval, applicants };
+  }, [listings]);
+
+  const filteredListings = useMemo(() => {
+    const normalizedSearch = searchQuery.trim().toLocaleLowerCase("tr-TR");
+    return listings
+      .filter((listing) => {
+        if (activeTab === "mine" && listing.ownerName !== CURRENT_USER) return false;
+        if (activeTab === "saved" && !savedIds.has(listing.id)) return false;
+        if (activeTab === "manager_approval" && listing.status !== "manager_approval") return false;
+        if (["shift_transfer", "overtime_transfer", "swap_request"].includes(activeTab) && listing.listingType !== activeTab) return false;
+        if (departmentFilter !== "all" && listing.departmentName !== departmentFilter) return false;
+        if (statusFilter !== "all" && listing.status !== statusFilter) return false;
+        if (!normalizedSearch) return true;
+
+        return [listing.ownerName, listing.departmentName, listing.shiftDate, listing.reason || "", listingTypeLabel[listing.listingType]]
+          .join(" ")
+          .toLocaleLowerCase("tr-TR")
+          .includes(normalizedSearch);
+      })
+      .sort((a, b) => (sortOrder === "newest" ? Number(b.id) - Number(a.id) : Number(a.id) - Number(b.id)));
+  }, [activeTab, departmentFilter, listings, savedIds, searchQuery, sortOrder, statusFilter]);
+
+  const maxSummaryValue = Math.max(counts.total, 1);
+  const visibleStart = filteredListings.length === 0 ? 0 : 1;
+  const visibleEnd = Math.min(pageSize, filteredListings.length);
+  const pagedListings = filteredListings.slice(0, pageSize);
+
+  const summaryStats = [
+    {
+      label: "Toplam İlan",
+      value: counts.total,
+      note: "Pazardaki kayıt",
+      icon: Store,
+      iconClassName: "bg-indigo-50 text-indigo-600",
+      barClassName: "bg-indigo-100",
+      fillClassName: "bg-indigo-600",
+    },
+    {
+      label: "Açık İlan",
+      value: counts.open,
+      note: "Talip bekliyor",
+      icon: Handshake,
+      iconClassName: "bg-emerald-50 text-emerald-600",
+      barClassName: "bg-emerald-100",
+      fillClassName: "bg-emerald-500",
+    },
+    {
+      label: "Talip",
+      value: counts.applicants,
+      note: "Aktif başvuru",
+      icon: UsersRound,
+      iconClassName: "bg-blue-50 text-blue-600",
+      barClassName: "bg-blue-100",
+      fillClassName: "bg-blue-600",
+    },
+    {
+      label: "Onay Bekleyen",
+      value: counts.approval,
+      note: "Yönetici masasında",
+      icon: AlertCircle,
+      iconClassName: "bg-amber-50 text-amber-600",
+      barClassName: "bg-amber-100",
+      fillClassName: "bg-amber-500",
+    },
+  ];
+
+  const mockAiMatches = [
+    { id: "ai1", name: "Burak Yılmaz", role: "Uzman Hemşire", matchScore: 98 },
+    { id: "ai2", name: "Zeynep Demir", role: "Hemşire", matchScore: 85 },
+  ];
+
+  const notify = (message: string, duration = 3000) => {
+    setNotification(message);
+    window.setTimeout(() => setNotification(null), duration);
+  };
 
   const toggleSave = (id: string) => {
-    setSavedIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) { next.delete(id); } else { next.add(id); }
+    setSavedIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   };
 
-  const ALL_DEPARTMENTS = ["Tümü", ...Array.from(new Set(listings.map(l => l.departmentName)))];
-  const ALL_STATUSES = [
-    { value: "Tümü", label: "Tümü" },
-    { value: "open", label: "Açık" },
-    { value: "manager_approval", label: "Onay Bekliyor" },
-    { value: "completed", label: "Tamamlandı" },
-  ];
+  const updateSelectedListing = (listingId: string, updater: (listing: ShiftMarketListing) => ShiftMarketListing) => {
+    setSelectedListing((previous) => (previous?.id === listingId ? updater(previous) : previous));
+  };
 
-  const handleCreateListing = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateListing = (event: React.FormEvent) => {
+    event.preventDefault();
     const newListing: ShiftMarketListing = {
-      id: Math.random().toString(36).substr(2, 9),
+      id: String(Date.now()),
       ownerName: CURRENT_USER,
       listingType: formType,
       departmentName: formDept,
@@ -259,847 +461,559 @@ export default function ShiftMarketPage() {
       status: "open",
       postDate: "Şimdi",
     };
-    setListings([newListing, ...listings]);
+    setListings((previous) => [newListing, ...previous]);
     setIsCreateModalOpen(false);
+    setFormReason("");
+    notify("İlan yayınlandı.");
   };
 
   const handleApply = (listingId: string) => {
     setIsApplying(true);
-    // Simulate eligibility checks
-    setTimeout(() => {
+    window.setTimeout(() => {
+      const applicant = { id: Math.random().toString(), name: CURRENT_USER, status: "pending" as const, date: "Şimdi" };
+      const applyUpdate = (listing: ShiftMarketListing) => ({ ...listing, applicants: [...listing.applicants, applicant] });
+      setListings((previous) => previous.map((listing) => (listing.id === listingId ? applyUpdate(listing) : listing)));
+      updateSelectedListing(listingId, applyUpdate);
       setIsApplying(false);
-      setListings(listings.map(listing => {
-        if (listing.id === listingId) {
-          return {
-            ...listing,
-            applicants: [
-              ...listing.applicants,
-              { id: Math.random().toString(), name: CURRENT_USER, status: "pending", date: "Şimdi" }
-            ]
-          };
-        }
-        return listing;
-      }));
-      setSelectedListing(prev => {
-        if (prev?.id === listingId) {
-          return {
-            ...prev,
-            applicants: [
-              ...prev.applicants,
-              { id: Math.random().toString(), name: CURRENT_USER, status: "pending", date: "Şimdi" }
-            ]
-          };
-        }
-        return prev;
-      });
-      setNotification("Uygunluk doğrulandı! Başvurunuz iletildi.");
-      setTimeout(() => setNotification(null), 3000);
-    }, 1500);
+      notify("Uygunluk doğrulandı. Başvurunuz iletildi.");
+    }, 900);
   };
 
   const handleAcceptApplicant = (listingId: string, applicantId: string) => {
-    setListings(listings.map(listing => {
-      if (listing.id === listingId) {
-        return {
-          ...listing,
-          status: "manager_approval",
-          applicants: listing.applicants.map(app => 
-            app.id === applicantId ? { ...app, status: "accepted" } : { ...app, status: "rejected" }
-          )
-        };
-      }
-      return listing;
-    }));
-    setSelectedListing(prev => {
-      if (prev?.id === listingId) {
-        return {
-          ...prev,
-          status: "manager_approval",
-          applicants: prev.applicants.map(app => 
-            app.id === applicantId ? { ...app, status: "accepted" } : { ...app, status: "rejected" }
-          )
-        };
-      }
-      return prev;
+    const acceptUpdate = (listing: ShiftMarketListing) => ({
+      ...listing,
+      status: "manager_approval" as const,
+      applicants: listing.applicants.map((applicant) =>
+        applicant.id === applicantId ? { ...applicant, status: "accepted" as const } : { ...applicant, status: "rejected" as const }
+      ),
     });
-    setNotification("Talip onaylandı. Yönetici onayına gönderildi.");
-    setTimeout(() => setNotification(null), 3000);
+    setListings((previous) => previous.map((listing) => (listing.id === listingId ? acceptUpdate(listing) : listing)));
+    updateSelectedListing(listingId, acceptUpdate);
+    notify("Talip onaylandı. Yönetici onayına gönderildi.");
   };
 
   const handleManagerApprove = (listingId: string) => {
-    setListings(listings.map(listing => 
-      listing.id === listingId ? { ...listing, status: "completed" } : listing
-    ));
-    setSelectedListing(prev => prev?.id === listingId ? { ...prev, status: "completed" } : prev);
-    setNotification("Vardiya devri tamamlandı ve takvime aktarıldı.");
-    setTimeout(() => setNotification(null), 4000);
-  };
-
-  const filteredListings = listings
-    .filter(listing => {
-      // Tab filter
-      if (activeTab === "Benim İlanlarım" && listing.ownerName !== CURRENT_USER) return false;
-      if (activeTab === "Talip Olduklarım" && !listing.applicants.some(a => a.name === CURRENT_USER)) return false;
-      if (activeTab === "Nöbet Devri" && listing.listingType !== "shift_transfer") return false;
-      if (activeTab === "Mesai Devri" && listing.listingType !== "overtime_transfer") return false;
-      if (activeTab === "Takas İsteği" && listing.listingType !== "swap_request") return false;
-      if (activeTab === "Onay Bekleyenler" && listing.status !== "manager_approval") return false;
-      if (activeTab === "Kaydedilenler" && !savedIds.has(listing.id)) return false;
-
-      // Search filter
-      if (searchQuery) {
-        const q = searchQuery.toLowerCase();
-        const matchesSearch =
-          listing.ownerName.toLowerCase().includes(q) ||
-          listing.departmentName.toLowerCase().includes(q) ||
-          listing.shiftDate.toLowerCase().includes(q) ||
-          (listing.reason || "").toLowerCase().includes(q);
-        if (!matchesSearch) return false;
-      }
-
-      // Department filter
-      if (filterDept !== "Tümü" && listing.departmentName !== filterDept) return false;
-
-      // Status filter
-      if (filterStatus !== "Tümü" && listing.status !== filterStatus) return false;
-
-      return true;
-    })
-    .sort((a, b) => {
-      if (sortOrder === "newest") return b.id.localeCompare(a.id);
-      return a.id.localeCompare(b.id);
-    });
-
-  const getListingIcon = (type: ShiftMarketListing["listingType"]) => {
-    switch (type) {
-      case "shift_transfer": return <Moon className="h-6 w-6 text-indigo-500" />;
-      case "overtime_transfer": return <Sun className="h-6 w-6 text-amber-500" />;
-      case "swap_request": return <Repeat className="h-6 w-6 text-emerald-500" />;
-    }
-  };
-
-  const getListingIconBg = (type: ShiftMarketListing["listingType"]) => {
-    switch (type) {
-      case "shift_transfer": return "bg-indigo-50";
-      case "overtime_transfer": return "bg-amber-50";
-      case "swap_request": return "bg-emerald-50";
-    }
-  };
-
-  const getTypeLabel = (type: ShiftMarketListing["listingType"]) => {
-    switch (type) {
-      case "shift_transfer": return "NÖBET DEVRİ";
-      case "overtime_transfer": return "MESAİ DEVRİ";
-      case "swap_request": return "TAKAS İSTEĞİ";
-    }
-  };
-
-  const getTypeColor = (type: ShiftMarketListing["listingType"]) => {
-    switch (type) {
-      case "shift_transfer": return "text-indigo-600 bg-indigo-50";
-      case "overtime_transfer": return "text-amber-600 bg-amber-50";
-      case "swap_request": return "text-emerald-600 bg-emerald-50";
-    }
-  };
-
-  const getStatusBadge = (status: ShiftMarketListing["status"]) => {
-    switch (status) {
-      case "open":
-        return <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-600">Açık</span>;
-      case "pending_acceptance":
-        return <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-600">Takas</span>;
-      case "manager_approval":
-        return <span className="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-600">Onay Bekliyor</span>;
-      case "completed":
-        return <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">Tamamlandı</span>;
-    }
+    const approveUpdate = (listing: ShiftMarketListing) => ({ ...listing, status: "completed" as const });
+    setListings((previous) => previous.map((listing) => (listing.id === listingId ? approveUpdate(listing) : listing)));
+    updateSelectedListing(listingId, approveUpdate);
+    notify("Vardiya devri tamamlandı ve takvime aktarıldı.", 4000);
   };
 
   return (
-    <div className="relative flex h-screen min-w-0 flex-col overflow-hidden bg-slate-50 font-sans">
-      {/* TOAST NOTIFICATION */}
-      {notification && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-full bg-emerald-600 px-6 py-3 text-white shadow-xl animate-in slide-in-from-top-4">
-          <CheckCircle2 className="h-5 w-5" />
-          <span className="text-sm font-bold">{notification}</span>
+    <main data-graphic-language="shadcn-ops" style={styles.main}>
+      {notification ? (
+        <div className="fixed left-1/2 top-6 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border border-emerald-200 bg-white px-5 py-3 text-sm font-bold text-emerald-700 shadow-xl">
+          <CheckCircle2 className="size-5" />
+          {notification}
         </div>
-      )}
+      ) : null}
+      <style>{`
+        .shift-market-info-tooltip::before {
+          content: "";
+          position: absolute;
+          top: -6px;
+          left: 9px;
+          width: 10px;
+          height: 10px;
+          transform: rotate(45deg);
+          border-left: 1px solid #dbe4ef;
+          border-top: 1px solid #dbe4ef;
+          background: rgba(255, 255, 255, 0.98);
+        }
 
-      {/* HEADER */}
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-[clamp(16px,2vw,32px)] py-[clamp(12px,1.2vw,20px)] shadow-sm">
-        <div className="flex items-center gap-4">
-          <div className="flex h-[clamp(40px,3vw,48px)] w-[clamp(40px,3vw,48px)] items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-            <Store className="h-5 w-5 sm:h-6 sm:w-6" />
-          </div>
-          <div>
-            <h1 className="flex items-center gap-2 text-[clamp(18px,1.7vw,24px)] font-bold text-slate-900">
-              Vardiya Pazarı
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-yellow-100 text-xs text-yellow-600">
-                ⭐
+        .shift-market-info-tooltip > strong {
+          display: block;
+          margin-bottom: 5px;
+          color: #122340;
+          font-size: 13px;
+          font-weight: 700;
+        }
+
+        .shift-market-info-tooltip p {
+          margin: 0;
+          color: #64748b;
+          font-weight: 600;
+        }
+
+        .shift-market-tooltip-steps {
+          display: grid;
+          gap: 7px;
+          margin-top: 9px;
+          padding-top: 9px;
+          border-top: 1px solid #edf2f8;
+        }
+
+        .shift-market-tooltip-steps span {
+          display: grid;
+          grid-template-columns: 18px 1fr;
+          align-items: start;
+          gap: 7px;
+          min-width: 0;
+          padding: 5px 8px;
+          border: 1px solid #e6edf7;
+          border-radius: 9px;
+          background: linear-gradient(180deg, #ffffff, #f8fbff);
+          color: #243754;
+          font-size: 11px;
+          font-weight: 700;
+          line-height: 1.4;
+          box-shadow: 0 6px 14px rgba(15, 23, 42, 0.04);
+        }
+
+        .shift-market-tooltip-steps em {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 18px;
+          height: 18px;
+          border-radius: 5px;
+          background: #eef4ff;
+          color: #2456e8;
+          font-family: var(--font-data), monospace;
+          font-size: 10px;
+          font-style: normal;
+          font-weight: 800;
+          line-height: 1;
+        }
+
+        .shift-market-info-badge-wrap:hover .shift-market-info-tooltip,
+        .shift-market-info-badge-wrap:focus-within .shift-market-info-tooltip {
+          opacity: 1 !important;
+          visibility: visible !important;
+          transform: translateY(0) !important;
+        }
+      `}</style>
+
+      <section style={styles.pageShell} className="flex min-h-0 flex-col text-slate-950">
+        <header className="mb-5 flex shrink-0 items-start justify-between gap-4 max-md:flex-col">
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="font-heading text-[26px] font-extrabold leading-tight tracking-normal text-slate-950">
+                Vardiya Pazarı
+              </h1>
+              <span className="shift-market-info-badge-wrap" style={styles.infoBadgeWrap}>
+                <button
+                  type="button"
+                  className="shift-market-info-badge"
+                  style={styles.infoBadge}
+                  aria-label="Vardiya pazarı kullanım adımları"
+                >
+                  <Info className="size-4" />
+                </button>
+                <span className="shift-market-info-tooltip" style={styles.infoTooltip}>
+                  <strong>Sayfayı kullanma adımları</strong>
+                  <p>İlanları filtreleyin, uygun vardiyayı inceleyin ve talip/onay akışını aynı alandan yönetin.</p>
+                  <span className="shift-market-tooltip-steps">
+                    <span><em>1</em>İlanları filtreleyin</span>
+                    <span><em>2</em>Uygun ilanı inceleyin</span>
+                    <span><em>3</em>Talip olun veya onaylayın</span>
+                  </span>
+                </span>
               </span>
-            </h1>
-            <p className="text-[clamp(12px,0.9vw,14px)] font-medium text-slate-500">
-              Fazla nöbet veya mesailerini devret, ihtiyacı olan personellere ulaş.
+            </div>
+            <p className="mt-1 text-[15px] font-semibold leading-6 text-slate-500">
+              Devir, mesai ve takas ilanlarını aynı operasyon masasında yönetin.
             </p>
           </div>
-        </div>
+          <Button type="button" className="h-11 rounded-xl px-5 text-sm font-bold shadow-sm" onClick={() => setIsCreateModalOpen(true)}>
+            <Plus className="size-4" />
+            Yeni ilan
+          </Button>
+        </header>
 
-        <div className="flex min-w-0 items-center gap-[clamp(10px,1.2vw,24px)]">
-          <div className="relative hidden sm:block">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Panel içinde ara..."
-              className="h-10 w-[clamp(180px,18vw,256px)] rounded-full border border-slate-200 bg-slate-50 pl-10 pr-12 text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            />
-            <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-400">
-              ⌘K
-            </div>
-          </div>
-          <button className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:bg-slate-50">
-            <Bell className="h-5 w-5" />
-            <span className="absolute right-0 top-0 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-red-500 text-[10px] font-bold text-white">
-              3
-            </span>
-          </button>
-          <div className="flex items-center gap-3 rounded-full border border-slate-200 bg-white p-1 pr-4">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">
-              M
-            </div>
-            <div className="flex flex-col">
-              <span className="text-sm font-bold leading-tight text-slate-800">Mustafa</span>
-              <span className="text-[10px] font-semibold text-slate-500">Yönetici</span>
-            </div>
-            <ChevronRight className="ml-2 h-4 w-4 text-slate-400" />
-          </div>
-        </div>
-      </header>
+        <section className="mb-3 grid shrink-0 grid-cols-4 gap-3 max-lg:grid-cols-2 max-sm:grid-cols-1" aria-label="Vardiya pazarı özeti">
+          {summaryStats.map((item) => {
+            const Icon = item.icon;
+            const fillWidth = `${Math.max(8, Math.round((item.value / maxSummaryValue) * 100))}%`;
+            return (
+              <Card key={item.label} className="overflow-hidden rounded-xl border-slate-200/90 bg-white shadow-sm">
+                <CardHeader className="p-0">
+                  <div className="grid min-h-[86px] grid-cols-[44px_1fr] gap-3 px-4 py-3">
+                    <span className={cn("grid size-11 place-items-center rounded-lg shadow-sm", item.iconClassName)}>
+                      <Icon className="size-5" />
+                    </span>
+                    <div className="min-w-0 self-center">
+                      <p className="truncate text-xs font-bold text-slate-500">{item.label}</p>
+                      <p className="font-data mt-1 text-[22px] font-extrabold leading-none text-slate-950">{item.value}</p>
+                      <p className="mt-1 truncate text-xs font-semibold text-slate-500">{item.note}</p>
+                    </div>
+                  </div>
+                  <div className={cn("mx-4 mb-3 h-0.5 rounded-full", item.barClassName)}>
+                    <div className={cn("h-full rounded-full", item.fillClassName)} style={{ width: fillWidth }} />
+                  </div>
+                </CardHeader>
+              </Card>
+            );
+          })}
+        </section>
 
-      <div className="flex min-h-0 w-full flex-1 gap-[clamp(12px,1.6vw,32px)] overflow-hidden p-[clamp(12px,1.6vw,32px)]">
-        {/* LEFT MAIN CONTENT */}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-0.5">
-          {/* TABS */}
-          <div className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 pb-px">
-            {TABS.map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`relative whitespace-nowrap px-4 py-3 text-sm font-bold transition-colors ${
-                  activeTab === tab
-                    ? "text-blue-600"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                {tab}
-                {activeTab === tab && (
-                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-t-full" />
-                )}
-              </button>
-            ))}
-          </div>
+        <section style={styles.tableSection}>
+          <style>{`
+            .shift-market-listing-card {
+              transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+            }
 
-          {/* FILTERS — dynamic */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-[clamp(12px,1.3vw,20px)] py-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-3">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="İlanlarda ara..."
+            .shift-market-listing-card:hover {
+              transform: translateY(-1px);
+              box-shadow: inset 0 0 0 1px rgba(191, 219, 254, 0.76), 0 22px 44px -34px rgba(37, 99, 235, 0.58);
+            }
+
+            .shift-market-listing-card:hover .shift-market-card-surface {
+              background: linear-gradient(180deg, rgba(255,255,255,1) 0%, rgba(248,251,255,0.98) 100%);
+            }
+
+            .shift-market-market-scroll {
+              scrollbar-width: none;
+              -ms-overflow-style: none;
+            }
+
+            .shift-market-market-scroll::-webkit-scrollbar {
+              width: 0;
+              height: 0;
+              display: none;
+            }
+
+            .shift-market-scroll-hint {
+              animation: shiftMarketScrollHintFade 4.2s ease 1.2s forwards;
+            }
+
+            @keyframes shiftMarketScrollHintFade {
+              0%, 42% {
+                opacity: 1;
+                transform: translateY(0);
+              }
+              100% {
+                opacity: 0;
+                transform: translateY(8px);
+              }
+            }
+          `}</style>
+          <div style={styles.tableHeader}>
+            <div style={styles.tableTitleRow}>
+              <h2 style={styles.tableTitle}>Pazar Akışı</h2>
+            </div>
+            <div className="shift-market-table-header-controls grid grid-cols-[170px_170px_minmax(240px,1fr)_auto_auto] items-center gap-2 max-xl:grid-cols-[160px_160px_minmax(220px,1fr)_auto_auto] max-lg:w-full max-lg:grid-cols-1" style={styles.tableHeaderControls}>
+              <OptionPopover label="İlan tipi" value={activeTab} options={tabOptions} icon={<Filter className="size-4" />} onChange={setActiveTab} />
+              <OptionPopover label="Birim" value={departmentFilter} options={departmentOptions} icon={<Building2 className="size-4" />} onChange={setDepartmentFilter} />
+              <div className="relative min-w-0">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                <Input
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-9 w-[clamp(160px,16vw,208px)] rounded-lg border border-slate-200 bg-white pl-9 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Personel, birim veya tarih ara..."
+                  className="h-9 rounded-lg border-slate-200 bg-white pl-9 text-xs font-semibold shadow-none"
                 />
               </div>
-
-              {/* Birim Dropdown */}
-              <div className="relative">
-                <button
-                  onClick={() => { setShowDeptDropdown(!showDeptDropdown); setShowStatusDropdown(false); setShowSortDropdown(false); }}
-                  className={`flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition ${filterDept !== "Tümü" ? "border-blue-300 bg-blue-50 text-blue-600" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
-                >
-                  {filterDept === "Tümü" ? "Birim" : filterDept} <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-                </button>
-                {showDeptDropdown && (
-                  <div className="absolute left-0 top-11 z-40 w-48 rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
-                    {ALL_DEPARTMENTS.map(dept => (
-                      <button
-                        key={dept}
-                        onClick={() => { setFilterDept(dept); setShowDeptDropdown(false); }}
-                        className={`w-full px-4 py-2 text-left text-sm transition ${filterDept === dept ? "bg-blue-50 font-bold text-blue-600" : "text-slate-600 hover:bg-slate-50"}`}
-                      >
-                        {dept}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Durum Dropdown */}
-              <div className="relative">
-                <button
-                  onClick={() => { setShowStatusDropdown(!showStatusDropdown); setShowDeptDropdown(false); setShowSortDropdown(false); }}
-                  className={`flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition ${filterStatus !== "Tümü" ? "border-blue-300 bg-blue-50 text-blue-600" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
-                >
-                  {filterStatus === "Tümü" ? "Durum" : ALL_STATUSES.find(s => s.value === filterStatus)?.label} <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-                </button>
-                {showStatusDropdown && (
-                  <div className="absolute left-0 top-11 z-40 w-44 rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
-                    {ALL_STATUSES.map(st => (
-                      <button
-                        key={st.value}
-                        onClick={() => { setFilterStatus(st.value); setShowStatusDropdown(false); }}
-                        className={`w-full px-4 py-2 text-left text-sm transition ${filterStatus === st.value ? "bg-blue-50 font-bold text-blue-600" : "text-slate-600 hover:bg-slate-50"}`}
-                      >
-                        {st.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Active Filter Badges */}
-              {(filterDept !== "Tümü" || filterStatus !== "Tümü" || searchQuery) && (
-                <button
-                  onClick={() => { setFilterDept("Tümü"); setFilterStatus("Tümü"); setSearchQuery(""); }}
-                  className="flex h-9 items-center gap-1.5 rounded-lg bg-red-50 px-3 text-xs font-bold text-red-500 hover:bg-red-100 transition"
-                >
-                  <X className="h-3.5 w-3.5" /> Temizle
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              {/* Sort Dropdown */}
-              <div className="relative">
-                <button
-                  onClick={() => { setShowSortDropdown(!showSortDropdown); setShowDeptDropdown(false); setShowStatusDropdown(false); }}
-                  className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition"
-                >
-                  <ArrowDownUp className="h-3.5 w-3.5" /> {sortOrder === "newest" ? "En Yeni" : "En Eski"} <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-                </button>
-                {showSortDropdown && (
-                  <div className="absolute right-0 top-11 z-40 w-36 rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
-                    <button
-                      onClick={() => { setSortOrder("newest"); setShowSortDropdown(false); }}
-                      className={`w-full px-4 py-2 text-left text-sm transition ${sortOrder === "newest" ? "bg-blue-50 font-bold text-blue-600" : "text-slate-600 hover:bg-slate-50"}`}
-                    >
-                      En Yeni
-                    </button>
-                    <button
-                      onClick={() => { setSortOrder("oldest"); setShowSortDropdown(false); }}
-                      className={`w-full px-4 py-2 text-left text-sm transition ${sortOrder === "oldest" ? "bg-blue-50 font-bold text-blue-600" : "text-slate-600 hover:bg-slate-50"}`}
-                    >
-                      En Eski
-                    </button>
-                  </div>
-                )}
-              </div>
-              <div className="flex h-9 items-center rounded-lg border border-slate-200 bg-white p-0.5">
-                <button
-                  onClick={() => setViewMode("grid")}
-                  className={`flex h-full w-9 items-center justify-center rounded-md transition ${viewMode === "grid" ? "border border-blue-200/80 bg-sky-100/90 text-blue-600 shadow-[0_8px_18px_-12px_rgba(37,99,235,0.28)] backdrop-blur-md" : "text-slate-400 hover:bg-slate-50"}`}
-                >
-                  <LayoutGrid className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={() => setViewMode("list")}
-                  className={`flex h-full w-9 items-center justify-center rounded-md transition ${viewMode === "list" ? "border border-blue-200/80 bg-sky-100/90 text-blue-600 shadow-[0_8px_18px_-12px_rgba(37,99,235,0.28)] backdrop-blur-md" : "text-slate-400 hover:bg-slate-50"}`}
-                >
-                  <List className="h-4 w-4" />
-                </button>
-              </div>
+              <OptionPopover label="Durum" value={statusFilter} options={statusOptions} icon={<Clock3 className="size-4" />} onChange={setStatusFilter} />
+              <OptionPopover label="Sıralama" value={sortOrder} options={sortOptions} icon={<ArrowDownUp className="size-4" />} onChange={setSortOrder} />
             </div>
           </div>
 
-          {/* LISTINGS */}
-          <div className="flex flex-col gap-0.5 overflow-y-auto flex-1 min-h-0 pr-1">
-            {filteredListings.length === 0 && (
-              <div className="py-12 text-center text-sm font-medium text-slate-500 border border-slate-200 border-dashed rounded-2xl">
-                {activeTab === "Kaydedilenler" ? "Henüz kaydedilmiş ilan yok." : "Bu kategoride ilan bulunmuyor."}
-              </div>
-            )}
-            {viewMode === "grid" ? (
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
-                {filteredListings.map((listing) => {
+          <div className="shift-market-market-scroll relative" style={styles.tableWrap} onScroll={() => setShowScrollHint(false)}>
+            {pagedListings.length === 0 ? (
+              <p style={styles.emptyState}>Filtreye uygun ilan bulunamadı.</p>
+            ) : (
+              <div className="shift-market-card-grid grid grid-cols-3 gap-3 p-4 max-xl:grid-cols-2 max-md:grid-cols-1">
+                {pagedListings.map((listing) => {
+                  const TypeVisual = listing.listingType === "shift_transfer" ? Moon : listing.listingType === "overtime_transfer" ? Sun : Repeat;
                   const isSaved = savedIds.has(listing.id);
+
                   return (
-                    <div
-                      key={listing.id}
-                      className={`relative rounded-xl border border-slate-100 bg-white p-5 transition hover:shadow-md cursor-pointer ${listing.listingType === "shift_transfer" ? "border-l-[3px] border-l-indigo-400" : listing.listingType === "overtime_transfer" ? "border-l-[3px] border-l-amber-400" : "border-l-[3px] border-l-emerald-400"}`}
-                      onClick={() => setSelectedListing(listing)}
-                    >
-                      <button
-                        className="absolute top-4 right-4"
-                        onClick={(e) => { e.stopPropagation(); toggleSave(listing.id); }}
-                      >
-                        <Bookmark className={`h-4 w-4 transition ${isSaved ? "fill-blue-500 text-blue-500" : "text-slate-300 hover:text-blue-400"}`} />
-                      </button>
-                      <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${getListingIconBg(listing.listingType)} mb-3`}>
-                        {getListingIcon(listing.listingType)}
+                    <article key={listing.id} data-testid="shift-market-listing-card" className="shift-market-listing-card rounded-xl border border-slate-200 bg-white shadow-sm">
+                      <div className="shift-market-card-surface flex h-full min-h-[252px] flex-col rounded-xl bg-white p-4">
+                        <div className="mb-4 flex items-start justify-between gap-3">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className={cn("grid size-11 shrink-0 place-items-center rounded-lg border shadow-sm", listingTypeTone[listing.listingType])}>
+                              <TypeVisual className="size-5" />
+                            </span>
+                            <div className="min-w-0">
+                              <TypeBadge type={listing.listingType} />
+                              <h3 className="mt-2 truncate text-[15px] font-extrabold leading-tight text-slate-950">{listing.ownerName}</h3>
+                            </div>
+                          </div>
+                          <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-lg" onClick={() => toggleSave(listing.id)} aria-label={isSaved ? "Kaydı kaldır" : "Kaydet"}>
+                            <Bookmark className={cn("size-4", isSaved ? "fill-indigo-600 text-indigo-600" : "text-slate-500")} />
+                          </Button>
+                        </div>
+
+                        <button type="button" className="grid flex-1 gap-3 border-0 bg-transparent p-0 text-left" onClick={() => setSelectedListing(listing)}>
+                          <div className="grid grid-cols-[1fr_auto] items-start gap-3">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-extrabold text-slate-950">{listing.shiftDate}</p>
+                              <p className="font-data mt-1 text-xs font-semibold text-slate-500">{listing.startTime} - {listing.endTime} · {listing.durationHours} sa</p>
+                            </div>
+                            <StatusBadge status={listing.status} />
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-600">
+                              <Building2 className="size-3.5 text-slate-400" />
+                              {listing.departmentName}
+                            </span>
+                            <span className="font-data inline-flex h-8 items-center rounded-lg border border-blue-100 bg-blue-50 px-2.5 text-xs font-extrabold text-blue-700">
+                              {listing.applicants.length} talip
+                            </span>
+                          </div>
+
+                          <p className="shift-market-card-note min-h-10 rounded-lg border border-sky-100 bg-sky-50 px-3 py-2 text-sm font-semibold leading-5 text-slate-700">
+                            {listing.reason || "Bu ilan için ek not girilmedi."}
+                          </p>
+                        </button>
+
+                        <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                          <span className="font-data text-xs font-semibold text-slate-400">{listing.postDate}</span>
+                          <Button type="button" variant="outline" size="sm" className="h-8 rounded-lg border-slate-200 bg-white text-xs font-bold" onClick={() => setSelectedListing(listing)}>
+                            İncele
+                            <ChevronRight className="size-4" />
+                          </Button>
+                        </div>
                       </div>
-                      <span className={`inline-block rounded-md px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-widest ${getTypeColor(listing.listingType)}`}>
-                        {getTypeLabel(listing.listingType)}
-                      </span>
-                      <h3 className="mt-1 text-sm font-bold text-slate-900 truncate">
-                        {listing.shiftDate.split(" ").slice(0, 2).join(" ")} {listing.listingType === "shift_transfer" ? "Gece Nöbeti" : listing.listingType === "swap_request" ? "Nöbet Takası" : "Gündüz Mesaisi"}
-                      </h3>
-                      <p className="text-xs text-slate-500 mt-1">{listing.departmentName} · {listing.ownerName}</p>
-                      <div className="flex items-center justify-between mt-3 pt-3 border-t border-slate-100">
-                        <span className="text-xs text-slate-500">{listing.startTime}-{listing.endTime}</span>
-                        {getStatusBadge(listing.status)}
-                      </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
-            ) : (
-              /* LIST VIEW */
-              filteredListings.map((listing) => {
-              const borderColor = listing.listingType === "shift_transfer" ? "border-l-indigo-400" : listing.listingType === "overtime_transfer" ? "border-l-amber-400" : "border-l-emerald-400";
-              return (
-                <div
-                  key={listing.id}
-                  className={`flex min-w-0 items-center rounded-xl border border-slate-100 ${borderColor} border-l-[3px] bg-white px-[clamp(14px,1.4vw,24px)] py-[clamp(14px,1.3vw,20px)] transition hover:shadow-md cursor-pointer`}
-                  onClick={() => setSelectedListing(listing)}
-                >
-                  {/* ICON */}
-                  <div className={`flex h-[clamp(44px,3.6vw,56px)] w-[clamp(44px,3.6vw,56px)] shrink-0 items-center justify-center rounded-2xl ${getListingIconBg(listing.listingType)}`}>
-                    {getListingIcon(listing.listingType)}
-                  </div>
-
-                  {/* MAIN INFO */}
-                  <div className="ml-[clamp(12px,1.2vw,20px)] min-w-0 flex-1">
-                    <span className={`inline-block rounded-md px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest ${getTypeColor(listing.listingType)}`}>
-                      {getTypeLabel(listing.listingType)}
-                    </span>
-                    <h3 className="mt-1.5 text-[clamp(14px,1.1vw,17px)] font-bold leading-snug text-slate-900">
-                      {listing.shiftDate.split(" ").slice(0, 2).join(" ")} {listing.listingType === "shift_transfer" ? "Gece Nöbeti" : listing.listingType === "swap_request" ? "Nöbet Takası" : "Gündüz Mesaisi"}
-                    </h3>
-                    <div className="mt-2 flex items-center gap-5 text-[13px] text-slate-500">
-                      <span className="flex items-center gap-1.5 font-medium"><Building2 className="h-4 w-4 text-slate-400" />{listing.departmentName}</span>
-                      <span className="flex items-center gap-1.5 font-medium"><User className="h-4 w-4 text-slate-400" />{listing.ownerName}</span>
-                      <span className="flex items-center gap-1.5 text-slate-400"><Clock className="h-4 w-4" />{listing.postDate}</span>
-                    </div>
-                  </div>
-
-                  {/* DATE & TIME & REASON */}
-                  <div className="flex w-[clamp(170px,14vw,208px)] shrink-0 flex-col gap-1.5 border-l border-slate-100 pl-[clamp(12px,1.4vw,24px)]">
-                    <span className="flex items-center gap-2 text-[13px] font-semibold text-slate-700">
-                      <Calendar className="h-4 w-4 text-slate-400" />
-                      {listing.shiftDate}
-                    </span>
-                    <span className="flex items-center gap-2 text-[13px] text-slate-500">
-                      <Clock3 className="h-4 w-4 text-slate-400" />
-                      {listing.startTime} - {listing.endTime}
-                      <span className="text-slate-400">({listing.durationHours} Saat)</span>
-                    </span>
-                    <span className="mt-1 inline-block w-fit rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-500">
-                      {listing.reason || "Sebep belirtilmemiş"}
-                    </span>
-                  </div>
-
-                  {/* APPLICANTS */}
-                  <div className="flex w-16 shrink-0 flex-col items-center justify-center border-l border-slate-100 px-4">
-                    <span className="text-2xl font-bold text-slate-800">{listing.applicants.length}</span>
-                    <span className="text-xs font-medium text-slate-400">Talip</span>
-                  </div>
-
-                  {/* STATUS */}
-                  <div className="flex shrink-0 items-center justify-center border-l border-slate-100 px-3">
-                    {getStatusBadge(listing.status)}
-                  </div>
-
-                  {/* DETAY BUTTON */}
-                  <button
-                    className="ml-2 shrink-0 rounded-lg border border-slate-200 px-4 py-1.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-blue-600"
-                    onClick={(e) => { e.stopPropagation(); setSelectedListing(listing); }}
-                  >
-                    Detay
-                  </button>
-
-                  {/* BOOKMARK */}
-                  <button
-                    className="ml-2 shrink-0 flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 transition hover:bg-slate-50"
-                    onClick={(e) => { e.stopPropagation(); toggleSave(listing.id); }}
-                  >
-                    <Bookmark className={`h-4 w-4 transition ${savedIds.has(listing.id) ? "fill-blue-500 text-blue-500" : "text-slate-400 hover:text-blue-500"}`} />
-                  </button>
-                </div>
-              );
-            }))
-            }
-            <footer className="sticky bottom-0 z-10 mt-2 flex shrink-0 items-center justify-between rounded-t-xl rounded-b-none border border-slate-100 bg-white/95 px-4 py-3 text-xs font-semibold text-slate-500 shadow-[0_-10px_24px_-18px_rgba(15,23,42,0.35)] backdrop-blur-md">
-              <span>Liste sonu</span>
-              <span className="rounded-full bg-blue-50 px-3 py-1 font-bold text-blue-600">
-                Toplam {filteredListings.length} ilan
-              </span>
-            </footer>
+            )}
+            {pagedListings.length > 0 && showScrollHint ? (
+              <div className="shift-market-scroll-hint pointer-events-none sticky bottom-3 z-20 mx-auto grid size-9 place-items-center rounded-full border border-slate-200 bg-white/95 text-slate-500 shadow-sm" aria-label="Liste kaydırılabilir" role="img">
+                <ChevronDown className="size-4" aria-hidden="true" />
+              </div>
+            ) : null}
           </div>
-        </div>
 
-        {/* RIGHT SIDEBAR */}
-        <aside className="hidden w-[clamp(260px,22vw,320px)] shrink-0 space-y-[clamp(10px,1vw,16px)] overflow-y-auto lg:block">
-          <button 
-            onClick={() => setIsCreateModalOpen(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 py-4 font-bold text-white shadow-md transition hover:bg-blue-700 hover:shadow-lg"
-          >
-            <Plus className="h-5 w-5" /> İlan Oluştur
-          </button>
-
-          {/* Hızlı İşlemler */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-            <h3 className="mb-2 text-sm font-bold text-slate-900">Hızlı İşlemler</h3>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button onClick={() => setIsCreateModalOpen(true)} className="flex flex-col items-center justify-center gap-1 rounded-xl border border-slate-100 bg-slate-50 px-2 py-2 transition hover:border-blue-100 hover:bg-blue-50 hover:text-blue-600">
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-blue-600"><Plus className="h-3.5 w-3.5" /></div>
-                <span className="text-[11px] font-bold leading-tight text-slate-600">İlan Oluştur</span>
-              </button>
-              <button onClick={() => setActiveTab("Benim İlanlarım")} className="flex flex-col items-center justify-center gap-1 rounded-xl border border-slate-100 bg-slate-50 px-2 py-2 transition hover:border-indigo-100 hover:bg-indigo-50 hover:text-indigo-600">
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-100 text-indigo-600"><Store className="h-3.5 w-3.5" /></div>
-                <span className="text-[11px] font-bold leading-tight text-slate-600">İlanlarım</span>
-              </button>
-              <button onClick={() => setActiveTab("Talip Olduklarım")} className="flex flex-col items-center justify-center gap-1 rounded-xl border border-slate-100 bg-slate-50 px-2 py-2 transition hover:border-emerald-100 hover:bg-emerald-50 hover:text-emerald-600">
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-600"><User className="h-3.5 w-3.5" /></div>
-                <span className="text-center text-[11px] font-bold leading-tight text-slate-600">Talip Olduklarım</span>
-              </button>
-              <button onClick={() => setActiveTab("Onay Bekleyenler")} className="relative flex flex-col items-center justify-center gap-1 rounded-xl border border-slate-100 bg-slate-50 px-2 py-2 transition hover:border-amber-100 hover:bg-amber-50 hover:text-amber-600">
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-amber-600"><Clock3 className="h-3.5 w-3.5" /></div>
-                <span className="text-center text-[11px] font-bold leading-tight text-slate-600">Onay Bekleyenler</span>
-              </button>
+          <footer className="grid min-h-14 shrink-0 grid-cols-[1fr_auto_auto] items-center gap-3 border-t border-slate-200 bg-white/95 px-4 py-2 text-xs font-bold text-slate-500 max-md:grid-cols-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="truncate">Toplam {filteredListings.length} ilan</span>
+              <span className="text-slate-300">/</span>
+              <span className="truncate">{visibleStart} - {visibleEnd} arası gösteriliyor</span>
             </div>
-          </div>
+            <Button type="button" variant="outline" size="sm" className="h-9 justify-self-end rounded-lg border-slate-200 bg-white text-xs font-bold max-md:justify-self-start">
+              10 / sayfa
+              <ChevronDown className="size-4" />
+            </Button>
+            <div className="flex items-center justify-end gap-1 max-md:justify-start">
+              <Button type="button" variant="outline" size="icon" className="h-9 w-9 rounded-lg border-slate-200 bg-white text-slate-500" disabled aria-label="Önceki sayfa">
+                <ChevronLeft className="size-4" />
+              </Button>
+              <Button type="button" variant="default" size="icon" className="h-9 w-9 rounded-lg text-xs font-bold" aria-current="page">
+                1
+              </Button>
+              <Button type="button" variant="outline" size="icon" className="h-9 w-9 rounded-lg border-slate-200 bg-white text-slate-500" disabled={filteredListings.length <= pageSize} aria-label="Sonraki sayfa">
+                <ChevronRight className="size-4" />
+              </Button>
+            </div>
+          </footer>
+        </section>
+      </section>
 
-          {/* Yaklaşan Vardiyalarım */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-3.5 shadow-sm">
-            <h3 className="mb-3 text-[15px] font-bold text-slate-900">Yaklaşan Vardiyalarım</h3>
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center gap-2 rounded-xl border border-slate-100 bg-slate-50 px-2.5 py-2">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-500">
-                  <Moon className="h-4 w-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-bold text-slate-800 truncate">29 Nisan Gece Nöbeti</p>
-                  <p className="text-[11px] text-slate-500">Ameliyathane · 16:00-00:00</p>
+      {isCreateModalOpen ? (
+        <div style={styles.modalOverlay}>
+          <div style={styles.modalCard}>
+            <div style={styles.modalHeader}>
+              <div style={styles.modalTitleGroup}>
+                <span style={styles.modalIconBox}>
+                  <Store className="size-7" />
+                </span>
+                <div>
+                  <h2 style={styles.modalTitle}>Yeni ilan</h2>
+                  <p style={styles.modalSubtitle}>Devredilecek vardiya veya takas teklifini pazara ekleyin.</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 rounded-xl border border-slate-100 bg-slate-50 px-2.5 py-2">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-500">
-                  <Sun className="h-4 w-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-bold text-slate-800 truncate">2 Mayıs Gündüz Mesaisi</p>
-                  <p className="text-[11px] text-slate-500">Acil Servis · 08:00-16:00</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Nasıl Çalışır */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h3 className="mb-3 text-base font-bold text-slate-900">Nasıl Çalışır?</h3>
-            <div className="space-y-0">
-              {[
-                {
-                  icon: Plus,
-                  title: "İlan Oluştur",
-                  description: "Devretmek istediğin nöbet veya mesai için ilan oluştur.",
-                  tone: "bg-blue-50 text-blue-600",
-                },
-                {
-                  icon: User,
-                  title: "Talip Bul",
-                  description: "Uygun personel ilanına talip olur.",
-                  tone: "bg-indigo-50 text-indigo-600",
-                },
-                {
-                  icon: Clock3,
-                  title: "Onay Süreci",
-                  description: "İlan sahibi ve yönetici onayı ile devir tamamlanır.",
-                  tone: "bg-violet-50 text-violet-600",
-                },
-                {
-                  icon: CheckCircle2,
-                  title: "Vardiya Aktarılır",
-                  description: "Vardiya takvime işlenir, tüm taraflara bildirim gider.",
-                  tone: "bg-emerald-50 text-emerald-600",
-                },
-              ].map((step, index, steps) => {
-                const StepIcon = step.icon;
-
-                return (
-                  <div key={step.title} className="relative flex gap-3 pb-4 last:pb-0">
-                    {index < steps.length - 1 ? (
-                      <div className="absolute bottom-0 left-5 top-10 w-px bg-slate-200" />
-                    ) : null}
-                    <div className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${step.tone}`}>
-                      <StepIcon className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0 pt-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-slate-400">{index + 1}</span>
-                        <h4 className="text-sm font-bold text-slate-900">{step.title}</h4>
-                      </div>
-                      <p className="mt-1 text-xs leading-5 text-slate-500">{step.description}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </aside>
-      </div>
-
-      {/* CREATE LISTING MODAL (MVP 1) */}
-      {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <h2 className="text-xl font-bold text-slate-900">Yeni İlan Oluştur</h2>
-              <button onClick={() => setIsCreateModalOpen(false)} className="rounded-full bg-slate-100 p-2 text-slate-500 hover:bg-slate-200">
-                <X className="h-5 w-5" />
+              <button type="button" style={styles.modalClose} onClick={() => setIsCreateModalOpen(false)} aria-label="Kapat">
+                <X className="size-5" />
               </button>
             </div>
-            <form onSubmit={handleCreateListing} className="mt-6 flex flex-col gap-4">
-              <div>
-                <label className="mb-1 block text-sm font-semibold text-slate-700">İlan Tipi</label>
-                <select value={formType} onChange={e => setFormType(e.target.value as any)} className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500">
-                  <option value="shift_transfer">Nöbet Devri</option>
-                  <option value="overtime_transfer">Mesai Devri</option>
-                  <option value="swap_request">Takas İsteği</option>
-                </select>
-              </div>
-              <div className="flex gap-4">
-                <div className="flex-1">
-                  <label className="mb-1 block text-sm font-semibold text-slate-700">Tarih</label>
-                  <input type="text" placeholder="Örn: 5 Mayıs 2026" value={formDate} onChange={e => setFormDate(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm focus:border-blue-500 focus:outline-none" required />
-                </div>
-                <div className="flex-1">
-                  <label className="mb-1 block text-sm font-semibold text-slate-700">Birim</label>
-                  <select value={formDept} onChange={e => setFormDept(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm focus:border-blue-500 focus:outline-none">
-                    <option>Ameliyathane</option>
-                    <option>Acil Servis</option>
-                    <option>Poliklinik</option>
-                    <option>Yoğun Bakım</option>
+            <form onSubmit={handleCreateListing}>
+              <div style={styles.modalTopGrid}>
+                <label style={styles.modalField}>
+                  İlan Tipi
+                  <select value={formType} onChange={(event) => setFormType(event.target.value as ShiftMarketListing["listingType"])} style={styles.modalInput}>
+                    <option value="shift_transfer">Nöbet devri</option>
+                    <option value="overtime_transfer">Mesai devri</option>
+                    <option value="swap_request">Takas isteği</option>
                   </select>
+                </label>
+                <label style={styles.modalField}>
+                  Birim
+                  <select value={formDept} onChange={(event) => setFormDept(event.target.value)} style={styles.modalInput}>
+                    {departments.map((department) => (
+                      <option key={department}>{department}</option>
+                    ))}
+                  </select>
+                </label>
+                <label style={styles.modalField}>
+                  Tarih
+                  <input type="text" placeholder="5 Mayıs 2026" value={formDate} onChange={(event) => setFormDate(event.target.value)} style={styles.modalInput} required />
+                </label>
+                <div style={styles.modalTwoGrid}>
+                  <label style={styles.modalField}>
+                    Başlangıç
+                    <input type="time" value={formStart} onChange={(event) => setFormStart(event.target.value)} style={styles.modalInput} required />
+                  </label>
+                  <label style={styles.modalField}>
+                    Bitiş
+                    <input type="time" value={formEnd} onChange={(event) => setFormEnd(event.target.value)} style={styles.modalInput} required />
+                  </label>
                 </div>
               </div>
-              <div className="flex gap-4">
-                <div className="flex-1">
-                  <label className="mb-1 block text-sm font-semibold text-slate-700">Başlangıç</label>
-                  <input type="time" value={formStart} onChange={e => setFormStart(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm focus:border-blue-500 focus:outline-none" required />
-                </div>
-                <div className="flex-1">
-                  <label className="mb-1 block text-sm font-semibold text-slate-700">Bitiş</label>
-                  <input type="time" value={formEnd} onChange={e => setFormEnd(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm focus:border-blue-500 focus:outline-none" required />
-                </div>
+              <div style={styles.modalSectionCard}>
+                <label style={styles.modalField}>
+                  Sebep / Not
+                  <textarea rows={3} value={formReason} onChange={(event) => setFormReason(event.target.value)} style={styles.modalTextarea} placeholder="İlan detayları veya takas şartları..." />
+                </label>
               </div>
-              <div>
-                <label className="mb-1 block text-sm font-semibold text-slate-700">Sebep / Not (Opsiyonel)</label>
-                <textarea rows={3} value={formReason} onChange={e => setFormReason(e.target.value)} className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm focus:border-blue-500 focus:outline-none" placeholder="İlan detayları veya takas şartları..." />
+              <div style={styles.modalActions}>
+                <button type="button" style={styles.modalSecondaryButton} onClick={() => setIsCreateModalOpen(false)}>
+                  Vazgeç
+                </button>
+                <button type="submit" style={styles.modalPrimaryButton}>
+                  İlanı yayınla
+                </button>
               </div>
-              <button type="submit" className="mt-2 w-full rounded-xl bg-blue-600 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700">
-                İlanı Yayınla
-              </button>
             </form>
           </div>
         </div>
-      )}
+      ) : null}
 
-      {/* LISTING DETAILS & APPLICANTS MODAL (MVP 1) */}
-      {selectedListing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-3xl bg-white shadow-2xl overflow-hidden">
-            <div className={`p-6 ${getListingIconBg(selectedListing.listingType)}`}>
-              <div className="flex justify-between items-start">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white shadow-sm">
-                    {getListingIcon(selectedListing.listingType)}
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-bold text-slate-900">{getTypeLabel(selectedListing.listingType)}</h2>
-                    <p className="text-sm font-medium text-slate-600">{selectedListing.ownerName} • {selectedListing.departmentName}</p>
-                  </div>
-                </div>
-                <button onClick={() => setSelectedListing(null)} className="rounded-full bg-white/50 p-2 text-slate-600 hover:bg-white">
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              <div className="mt-6 flex items-center gap-6">
+      {selectedListing ? (
+        <div style={styles.modalOverlay}>
+          <div style={styles.detailModalCard}>
+            <div style={styles.modalHeader}>
+              <div style={styles.modalTitleGroup}>
+                <span style={styles.modalIconBox}>{typeIcon[selectedListing.listingType]}</span>
                 <div>
-                  <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Tarih</p>
-                  <p className="font-bold text-slate-900">{selectedListing.shiftDate}</p>
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Saat</p>
-                  <p className="font-bold text-slate-900">{selectedListing.startTime} - {selectedListing.endTime}</p>
+                  <h2 style={styles.modalTitle}>{listingTypeLabel[selectedListing.listingType]}</h2>
+                  <p style={styles.modalSubtitle}>{selectedListing.ownerName} · {selectedListing.departmentName}</p>
                 </div>
               </div>
-              {selectedListing.reason && (
-                <div className="mt-4 bg-white/60 p-3 rounded-xl border border-white">
-                  <p className="text-sm font-medium text-slate-700">"{selectedListing.reason}"</p>
-                </div>
-              )}
+              <button type="button" style={styles.modalClose} onClick={() => setSelectedListing(null)} aria-label="Kapat">
+                <X className="size-5" />
+              </button>
             </div>
 
-            <div className="p-6">
-              {/* STATUS: COMPLETED */}
+            <div style={styles.detailGrid}>
+              <div style={styles.detailMetric}>
+                <span>Tarih</span>
+                <strong>{selectedListing.shiftDate}</strong>
+              </div>
+              <div style={styles.detailMetric}>
+                <span>Saat</span>
+                <strong>{selectedListing.startTime} - {selectedListing.endTime}</strong>
+              </div>
+              <div style={styles.detailMetric}>
+                <span>Süre</span>
+                <strong>{selectedListing.durationHours} sa</strong>
+              </div>
+            </div>
+
+            {selectedListing.reason ? <p style={styles.detailNote}>{selectedListing.reason}</p> : null}
+
+            <div style={styles.modalSectionCard}>
               {selectedListing.status === "completed" ? (
-                <div className="flex flex-col items-center justify-center py-6 text-center">
-                  <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 mb-4">
-                    <CheckCircle2 className="h-8 w-8" />
-                  </div>
-                  <h3 className="text-xl font-bold text-slate-900">Devir İşlemi Tamamlandı</h3>
-                  <p className="text-sm text-slate-500 mt-2">Bu vardiya başarıyla devredilmiştir ve yeni personelin takvimine eklenmiştir.</p>
+                <div className="grid justify-items-center gap-3 py-5 text-center">
+                  <span className="grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-600">
+                    <CheckCircle2 className="size-7" />
+                  </span>
+                  <h3 className="text-lg font-extrabold text-slate-950">Devir tamamlandı</h3>
+                  <p className="max-w-sm text-sm font-semibold leading-6 text-slate-500">Bu vardiya yeni personelin takvimine işlendi.</p>
                 </div>
               ) : selectedListing.status === "manager_approval" ? (
-                /* STATUS: MANAGER APPROVAL */
-                <div className="flex flex-col gap-4">
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-                    <div className="flex items-start gap-3">
-                      <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-                      <div>
-                        <h4 className="text-sm font-bold text-amber-900">Yönetici Onayı Bekleniyor</h4>
-                        <p className="text-xs font-medium text-amber-700 mt-1">
-                          İlan sahibi devir teklifini kabul etti. Sistemin aktarımı yapması için yönetici onayı gereklidir.
-                        </p>
-                      </div>
-                    </div>
+                <div className="grid gap-4">
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-800">
+                    Yönetici onayı bekleniyor. Aktarım onaylandığında takvim güncellenecek.
                   </div>
-                  <div className="flex justify-end gap-3 mt-2">
-                    <button onClick={() => setSelectedListing(null)} className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-600 hover:bg-slate-50 transition">
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" variant="outline" className="rounded-lg" onClick={() => setSelectedListing(null)}>
                       Kapat
-                    </button>
-                    <button onClick={() => handleManagerApprove(selectedListing.id)} className="px-5 py-2.5 rounded-xl bg-blue-600 text-sm font-bold text-white hover:bg-blue-700 transition">
-                      Aktarımı Onayla
-                    </button>
+                    </Button>
+                    <Button type="button" className="rounded-lg" onClick={() => handleManagerApprove(selectedListing.id)}>
+                      Aktarımı onayla
+                    </Button>
                   </div>
                 </div>
               ) : selectedListing.ownerName !== CURRENT_USER ? (
-                /* If user is NOT the owner */
-                <div className="flex flex-col items-center justify-center py-4">
-                  {selectedListing.applicants.find(a => a.name === CURRENT_USER) ? (
-                    <div className="text-center">
-                      <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 mb-3">
-                        <CheckCircle2 className="h-6 w-6" />
-                      </div>
-                      <h3 className="text-lg font-bold text-slate-900">Başvurunuz Alındı</h3>
-                      <p className="text-sm text-slate-500 mt-1">İlan sahibinin onayı bekleniyor.</p>
+                <div className="grid gap-4 text-center">
+                  {selectedListing.applicants.some((applicant) => applicant.name === CURRENT_USER) ? (
+                    <div className="grid justify-items-center gap-2 py-4">
+                      <CheckCircle2 className="size-9 text-emerald-600" />
+                      <h3 className="text-lg font-extrabold text-slate-950">Başvurunuz alındı</h3>
+                      <p className="text-sm font-semibold text-slate-500">İlan sahibinin onayı bekleniyor.</p>
                     </div>
                   ) : (
-                    <div className="w-full text-center">
-                      <p className="text-sm text-slate-600 mb-4 font-medium">Bu vardiyayı devralmak için talip olabilirsiniz. Kurallara uygunluğunuz sistem tarafından kontrol edilecektir.</p>
-                      
-                      {/* MVP 3: Swap Select Logic */}
-                      {selectedListing.listingType === "swap_request" && (
-                        <div className="mb-4 text-left">
-                          <label className="mb-1 block text-sm font-bold text-slate-700">Takas olarak önereceğiniz vardiyanızı seçin:</label>
-                          <select 
-                            value={swapShiftSelect} 
-                            onChange={(e) => setSwapShiftSelect(e.target.value)} 
-                            className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                          >
-                            <option value="">-- Vardiya Seçin --</option>
+                    <>
+                      {selectedListing.listingType === "swap_request" ? (
+                        <label className="grid gap-2 text-left text-sm font-bold text-slate-700">
+                          Takas olarak önereceğiniz vardiya
+                          <select value={swapShiftSelect} onChange={(event) => setSwapShiftSelect(event.target.value)} style={styles.modalInput}>
+                            <option value="">Vardiya seçin</option>
                             <option value="10 Mayis">10 Mayıs Gündüz Mesaisi</option>
                             <option value="14 Mayis">14 Mayıs Gece Nöbeti</option>
                           </select>
-                        </div>
-                      )}
-
-                      <button 
+                        </label>
+                      ) : null}
+                      <Button
+                        type="button"
+                        className="h-11 rounded-lg text-sm font-bold"
+                        disabled={isApplying}
                         onClick={() => {
                           if (selectedListing.listingType === "swap_request" && !swapShiftSelect) {
-                            setNotification("Lütfen takas edeceğiniz vardiyayı seçin.");
-                            setTimeout(() => setNotification(null), 3000);
+                            notify("Lütfen takas edeceğiniz vardiyayı seçin.");
                             return;
                           }
                           handleApply(selectedListing.id);
                         }}
-                        disabled={isApplying}
-                        className={`w-full flex items-center justify-center gap-2 rounded-xl ${isApplying ? 'bg-blue-400 cursor-wait' : 'bg-blue-600 hover:bg-blue-700'} py-3.5 text-sm font-bold text-white transition`}
                       >
-                        {isApplying ? (
-                          <>
-                            <div className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin"></div>
-                            Uygunluk Kontrol Ediliyor...
-                          </>
-                        ) : (
-                          selectedListing.listingType === "swap_request" ? "Takas Teklifi Gönder" : "İlana Talip Ol"
-                        )}
-                      </button>
-                    </div>
+                        {isApplying ? <RefreshCw className="size-4 animate-spin" /> : <Handshake className="size-4" />}
+                        {selectedListing.listingType === "swap_request" ? "Takas teklifi gönder" : "İlana talip ol"}
+                      </Button>
+                    </>
                   )}
                 </div>
               ) : (
-                /* If user IS the owner */
                 <div>
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-4">
-                    <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-                      Talipler ({selectedListing.applicants.length})
-                    </h3>
-                    <button 
-                      onClick={() => setShowAiMatches(!showAiMatches)}
-                      className="flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-600 hover:bg-indigo-100 transition"
-                    >
-                      <span>✨</span> AI Eşleşme Önerileri
-                    </button>
+                  <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                    <h3 className="text-sm font-extrabold uppercase tracking-normal text-slate-950">Talipler ({selectedListing.applicants.length})</h3>
+                    <Button type="button" variant="outline" size="sm" className="rounded-lg border-indigo-200 bg-indigo-50 text-indigo-700" onClick={() => setShowAiMatches((value) => !value)}>
+                      <Sparkles className="size-4" />
+                      Eşleşme önerileri
+                    </Button>
                   </div>
-                  
-                  {/* MVP 3: AI MATCHES VIEW */}
-                  {showAiMatches && (
-                    <div className="mb-6 rounded-2xl border border-indigo-100 bg-gradient-to-b from-indigo-50/50 to-white p-4">
-                      <p className="text-xs font-bold text-indigo-500 uppercase tracking-wider mb-3">Sistem Tarafından Bulunan Potansiyel Personeller</p>
-                      <div className="space-y-2">
-                        {MOCK_AI_MATCHES.map((aiMatch) => (
-                          <div key={aiMatch.id} className="flex items-center justify-between rounded-xl border border-indigo-100 bg-white p-3 shadow-sm">
-                            <div className="flex items-center gap-3">
-                              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-indigo-700 font-bold text-sm">
-                                {aiMatch.matchScore}%
-                              </div>
-                              <div>
-                                <p className="font-bold text-slate-800 text-sm">{aiMatch.name}</p>
-                                <p className="text-xs font-medium text-slate-500">{aiMatch.role}</p>
-                              </div>
-                            </div>
-                            <button 
-                              onClick={() => {
-                                setNotification(`${aiMatch.name} personeline teklif gönderildi.`);
-                                setTimeout(() => setNotification(null), 3000);
-                              }}
-                              className="px-3 py-1.5 bg-white border border-indigo-200 text-indigo-600 text-xs font-bold rounded-lg hover:bg-indigo-50 transition"
-                            >
-                              Teklif Gönder
-                            </button>
+                  {showAiMatches ? (
+                    <div className="mb-4 grid gap-2 rounded-lg border border-indigo-100 bg-indigo-50/60 p-3">
+                      {mockAiMatches.map((match) => (
+                        <div key={match.id} className="flex items-center justify-between gap-3 rounded-lg border border-indigo-100 bg-white p-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-extrabold text-slate-950">{match.name}</p>
+                            <p className="text-xs font-semibold text-slate-500">{match.role} · %{match.matchScore}</p>
                           </div>
-                        ))}
-                      </div>
+                          <Button type="button" variant="outline" size="sm" className="rounded-lg" onClick={() => notify(`${match.name} personeline teklif gönderildi.`)}>
+                            Teklif gönder
+                          </Button>
+                        </div>
+                      ))}
                     </div>
-                  )}
-
+                  ) : null}
                   {selectedListing.applicants.length === 0 ? (
-                    <p className="text-sm text-slate-500 italic text-center py-4">Henüz kimse talip olmadı.</p>
+                    <p className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-center text-sm font-semibold text-slate-500">Henüz talip yok.</p>
                   ) : (
-                    <div className="space-y-3">
-                      {selectedListing.applicants.map(app => (
-                        <div key={app.id} className="flex items-center justify-between p-3 border border-slate-100 rounded-xl bg-slate-50">
+                    <div className="grid gap-2">
+                      {selectedListing.applicants.map((applicant) => (
+                        <div key={applicant.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3">
                           <div>
-                            <p className="font-bold text-slate-800 text-sm">{app.name}</p>
-                            <p className="text-xs text-slate-500 font-medium">{app.date}</p>
+                            <p className="text-sm font-extrabold text-slate-950">{applicant.name}</p>
+                            <p className="font-data text-xs font-semibold text-slate-500">{applicant.date}</p>
                           </div>
                           {selectedListing.status !== "open" ? (
-                            <span className={`text-xs font-bold px-2 py-1 rounded-md ${app.status === 'accepted' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'}`}>
-                              {app.status === 'accepted' ? 'Kabul Edildi' : 'Reddedildi'}
-                            </span>
+                            <Badge variant="outline" className={cn("rounded-md font-semibold", applicant.status === "accepted" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-600")}>
+                              {applicant.status === "accepted" ? "Kabul edildi" : "Reddedildi"}
+                            </Badge>
                           ) : (
                             <div className="flex gap-2">
-                              <button 
-                                onClick={() => handleAcceptApplicant(selectedListing.id, app.id)}
-                                className="px-3 py-1.5 bg-emerald-500 text-white text-xs font-bold rounded-lg hover:bg-emerald-600 transition"
-                              >
-                                Kabul Et
-                              </button>
-                              <button className="px-3 py-1.5 bg-white border border-slate-200 text-slate-600 text-xs font-bold rounded-lg hover:bg-slate-50 transition">
+                              <Button type="button" size="sm" className="rounded-lg bg-emerald-600 hover:bg-emerald-700" onClick={() => handleAcceptApplicant(selectedListing.id, applicant.id)}>
+                                Kabul et
+                              </Button>
+                              <Button type="button" variant="outline" size="sm" className="rounded-lg">
                                 Reddet
-                              </button>
+                              </Button>
                             </div>
                           )}
                         </div>
@@ -1111,7 +1025,360 @@ export default function ShiftMarketPage() {
             </div>
           </div>
         </div>
-      )}
-    </div>
+      ) : null}
+    </main>
   );
 }
+
+const styles: Record<string, CSSProperties> = {
+  main: {
+    padding: "24px 28px 18px",
+    fontFamily: "var(--font-body), Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    height: "100%",
+    minHeight: 0,
+    overflow: "hidden",
+    boxSizing: "border-box",
+    background: "transparent",
+  },
+  pageShell: {
+    height: "100%",
+    minHeight: 0,
+    width: "100%",
+    maxWidth: 1480,
+    margin: "0 auto",
+    display: "flex",
+    flexDirection: "column",
+    borderRadius: 0,
+    padding: 0,
+    background: "transparent",
+    border: "0",
+    boxShadow: "none",
+  },
+  infoBadgeWrap: {
+    position: "relative",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    verticalAlign: "middle",
+  },
+  infoBadge: {
+    width: 28,
+    height: 28,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    border: "1px solid #dbe4ef",
+    borderRadius: 999,
+    background: "#f8fbff",
+    color: "#5d79dc",
+    cursor: "help",
+  },
+  infoTooltip: {
+    position: "absolute",
+    left: 0,
+    right: "auto",
+    top: "calc(100% + 10px)",
+    transform: "translateY(4px)",
+    width: "min(320px, calc(100vw - 32px))",
+    padding: 12,
+    border: "1px solid #dbe4ef",
+    borderRadius: 16,
+    background: "rgba(255, 255, 255, 0.98)",
+    boxShadow: "0 18px 36px rgba(15, 23, 42, 0.13)",
+    color: "#5f7089",
+    fontSize: 12,
+    lineHeight: 1.5,
+    opacity: 0,
+    visibility: "hidden",
+    pointerEvents: "none",
+    transition: "opacity 140ms ease, visibility 140ms ease, transform 140ms ease",
+    zIndex: 30,
+  },
+  tableSection: {
+    flex: 1,
+    minHeight: 0,
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
+    borderRadius: 18,
+    border: "1px solid rgba(218,226,244,0.96)",
+    background: "rgba(255,255,255,0.95)",
+    boxShadow: "0 18px 42px rgba(23,37,84,0.08)",
+  },
+  tableHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 18,
+    padding: "14px 22px 12px",
+    borderBottom: "1px solid #e7edf7",
+    flexShrink: 0,
+  },
+  tableHeaderControls: {
+    flex: "1 1 820px",
+    maxWidth: 920,
+    minWidth: 0,
+  },
+  tableTitleRow: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 8,
+  },
+  tableTitle: {
+    margin: 0,
+    color: "#111b38",
+    fontSize: 19,
+    lineHeight: 1.2,
+    fontWeight: 750,
+    letterSpacing: 0,
+  },
+  tableWrap: {
+    flex: 1,
+    minHeight: 0,
+    overflow: "auto",
+  },
+  table: {
+    width: "100%",
+    borderCollapse: "separate",
+    borderSpacing: 0,
+  },
+  th: {
+    position: "sticky",
+    top: 0,
+    zIndex: 2,
+    background: "linear-gradient(180deg, #fbfdff 0%, #f7faff 100%)",
+    padding: "9px 18px",
+    color: "#667391",
+    fontSize: 12,
+    fontWeight: 800,
+    whiteSpace: "nowrap",
+    borderBottom: "1px solid #e7edf7",
+  },
+  td: {
+    padding: "13px 18px",
+    color: "#263754",
+    fontSize: 13,
+    fontWeight: 650,
+    verticalAlign: "middle",
+    textAlign: "center",
+    borderBottom: "1px solid #edf2f8",
+    background: "#ffffff",
+  },
+  tableRow: {
+    cursor: "default",
+  },
+  emptyState: {
+    margin: 16,
+    minHeight: 180,
+    display: "grid",
+    placeItems: "center",
+    borderRadius: 12,
+    border: "1px solid #dbeafe",
+    background: "#eff6ff",
+    color: "#1d4ed8",
+    fontSize: 13,
+    fontWeight: 750,
+  },
+  modalOverlay: {
+    position: "fixed",
+    inset: 0,
+    zIndex: 80,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(38, 55, 104, 0.48)",
+    backdropFilter: "blur(9px)",
+    padding: 34,
+  },
+  modalCard: {
+    width: "min(880px, calc(100vw - 68px))",
+    maxHeight: "calc(100vh - 68px)",
+    overflowY: "auto",
+    display: "flex",
+    flexDirection: "column",
+    background: "rgba(255,255,255,0.98)",
+    borderRadius: 12,
+    border: "1px solid rgba(218, 226, 244, 0.95)",
+    boxShadow: "0 34px 90px rgba(17, 31, 72, 0.28)",
+  },
+  detailModalCard: {
+    width: "min(720px, calc(100vw - 68px))",
+    maxHeight: "calc(100vh - 68px)",
+    overflowY: "auto",
+    display: "flex",
+    flexDirection: "column",
+    background: "rgba(255,255,255,0.98)",
+    borderRadius: 12,
+    border: "1px solid rgba(218, 226, 244, 0.95)",
+    boxShadow: "0 34px 90px rgba(17, 31, 72, 0.28)",
+  },
+  modalHeader: {
+    display: "flex",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 22,
+    padding: "32px 34px 22px",
+  },
+  modalTitleGroup: {
+    display: "flex",
+    alignItems: "center",
+    gap: 18,
+  },
+  modalIconBox: {
+    width: 58,
+    height: 58,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 10,
+    background: "#eef3ff",
+    color: "#315fe8",
+    flexShrink: 0,
+  },
+  modalTitle: {
+    margin: 0,
+    fontSize: 26,
+    lineHeight: 1.1,
+    fontWeight: 750,
+    letterSpacing: 0,
+    color: "#101a3c",
+  },
+  modalSubtitle: {
+    margin: "9px 0 0",
+    fontSize: 13,
+    fontWeight: 600,
+    color: "#61708f",
+    lineHeight: 1.45,
+  },
+  modalClose: {
+    width: 46,
+    height: 46,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    border: "1px solid #dbe4f4",
+    borderRadius: 8,
+    background: "#ffffff",
+    color: "#0f1f46",
+    cursor: "pointer",
+  },
+  modalTopGrid: {
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
+    gap: 24,
+    padding: "0 34px 22px",
+  },
+  modalTwoGrid: {
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
+    gap: 14,
+  },
+  modalField: {
+    display: "grid",
+    gap: 10,
+    fontSize: 13,
+    fontWeight: 750,
+    color: "#101a3c",
+  },
+  modalInput: {
+    width: "100%",
+    height: 46,
+    boxSizing: "border-box",
+    border: "1px solid #d4deef",
+    borderRadius: 8,
+    outline: "none",
+    padding: "0 14px",
+    background: "#ffffff",
+    color: "#10204a",
+    fontSize: 14,
+    fontWeight: 600,
+    fontFamily: "inherit",
+  },
+  modalTextarea: {
+    width: "100%",
+    height: 86,
+    resize: "none",
+    boxSizing: "border-box",
+    border: "1px solid #d4deef",
+    borderRadius: 8,
+    outline: "none",
+    padding: "14px",
+    color: "#10204a",
+    fontSize: 14,
+    fontWeight: 600,
+    fontFamily: "inherit",
+    background: "#ffffff",
+  },
+  modalSectionCard: {
+    margin: "0 22px 12px",
+    padding: "22px 18px 18px",
+    border: "1px solid #dfe7f4",
+    borderRadius: 10,
+    background: "linear-gradient(180deg, #ffffff 0%, #fbfdff 100%)",
+  },
+  modalActions: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 12,
+    marginTop: "auto",
+    padding: "24px 34px 28px",
+    borderTop: "1px solid #edf2f8",
+    background: "rgba(255,255,255,0.96)",
+  },
+  modalSecondaryButton: {
+    height: 42,
+    minWidth: 142,
+    border: "1px solid #d4deef",
+    borderRadius: 8,
+    background: "#ffffff",
+    color: "#2456e8",
+    fontSize: 13,
+    fontWeight: 750,
+    cursor: "pointer",
+  },
+  modalPrimaryButton: {
+    height: 42,
+    minWidth: 194,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 9,
+    border: "none",
+    borderRadius: 8,
+    background: "linear-gradient(135deg, #3f63f4 0%, #234bdc 100%)",
+    color: "#ffffff",
+    fontSize: 13,
+    fontWeight: 750,
+    cursor: "pointer",
+    boxShadow: "0 14px 24px rgba(35,75,220,0.24)",
+  },
+  detailGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+    gap: 12,
+    padding: "0 34px 18px",
+  },
+  detailMetric: {
+    display: "grid",
+    gap: 6,
+    border: "1px solid #dfe7f4",
+    borderRadius: 10,
+    background: "#ffffff",
+    padding: "12px 14px",
+    color: "#61708f",
+    fontSize: 12,
+    fontWeight: 700,
+  },
+  detailNote: {
+    margin: "0 34px 18px",
+    border: "1px solid #dbeafe",
+    borderRadius: 10,
+    background: "#eff6ff",
+    padding: "12px 14px",
+    color: "#1e40af",
+    fontSize: 13,
+    fontWeight: 700,
+    lineHeight: 1.5,
+  },
+};

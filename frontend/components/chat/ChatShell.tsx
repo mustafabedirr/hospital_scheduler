@@ -194,8 +194,8 @@ export default function ChatShell() {
   };
 
   return (
-    <div className="h-full min-h-0 overflow-hidden bg-[#f3f6fb] p-3 xl:p-4">
-      <div className="grid h-full min-h-0 grid-cols-1 gap-0 overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-[0_26px_70px_-46px_rgba(15,23,42,0.34)] xl:grid-cols-[300px_minmax(0,1fr)_320px]">
+    <div className="h-full min-h-0 overflow-hidden bg-transparent p-0">
+      <div className="grid h-full min-h-0 grid-cols-1 gap-0 overflow-hidden rounded-none border-0 bg-transparent shadow-none xl:grid-cols-[300px_minmax(0,1fr)_320px]">
         <ChatSidebar
           search={search}
           onSearchChange={setSearch}

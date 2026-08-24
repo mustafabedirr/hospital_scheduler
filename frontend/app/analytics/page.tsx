@@ -1,20 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { type DateRange } from "react-day-picker";
 import {
-  BarChart3,
   BriefcaseBusiness,
-  CalendarDays,
+  Building2,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
   Download,
-  MoreHorizontal,
+  Filter,
+  Moon,
+  RefreshCw,
+  Search,
   UsersRound,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import DatePicker02 from "@/components/shadcn-space/date-picker/date-picker-02";
 import { apiClient } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 type Summary = {
   activeStaff: number;
@@ -82,129 +92,111 @@ type FilterOption = {
   label: string;
 };
 
-const avatarColors = [
-  "linear-gradient(135deg, #6d5dfc 0%, #7c3aed 100%)",
-  "linear-gradient(135deg, #8de16f 0%, #55c757 100%)",
-  "linear-gradient(135deg, #75a7ff 0%, #4a7cf7 100%)",
-  "linear-gradient(135deg, #5cd6dc 0%, #28b9c7 100%)",
-  "linear-gradient(135deg, #4eb6ff 0%, #2794e8 100%)",
-  "linear-gradient(135deg, #9b6cff 0%, #7d4be8 100%)",
-  "linear-gradient(135deg, #63d3df 0%, #44bccb 100%)",
-  "linear-gradient(135deg, #ff7aa5 0%, #f05284 100%)",
+const pageSize = 10;
+
+const statusOptions: FilterOption[] = [
+  { value: "", label: "Tüm durumlar" },
+  { value: "planned", label: "Taslak" },
+  { value: "approved", label: "Onaylı" },
+  { value: "cancelled", label: "İptal" },
 ];
 
-function getAvatarGradient(name: string) {
-  let hash = 0;
-  for (let index = 0; index < name.length; index += 1) {
-    hash = name.charCodeAt(index) + ((hash << 5) - hash);
-  }
-  return avatarColors[Math.abs(hash) % avatarColors.length];
-}
-
-function getInitials(name: string) {
-  const parts = name.split(" ").filter(Boolean);
-  return parts
-    .slice(0, 2)
-    .map((part) => part[0]?.toLocaleUpperCase("tr-TR"))
-    .join("") || "MB";
-}
+const surplusTone = {
+  balanced: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  elevated: "border-amber-200 bg-amber-50 text-amber-700",
+};
 
 function isoDate(value: Date) {
   return value.toISOString().slice(0, 10);
 }
 
-function formatDateForInput(value: string) {
-  if (!value) return "";
-  return new Date(`${value}T12:00:00`).toLocaleDateString("tr-TR");
+function parseLocalDate(value: string) {
+  if (!value) return undefined;
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) return undefined;
+  return new Date(year, month - 1, day);
 }
 
 function formatHours(value: number) {
   return value.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-function AnalyticsDropdown({
-  label,
+function getDefaultSummary(): Summary {
+  return {
+    activeStaff: 0,
+    totalAssignments: 0,
+    plannedAssignments: 0,
+    approvedAssignments: 0,
+    cancelledAssignments: 0,
+    totalIssues: 0,
+    highSeverityIssues: 0,
+    mediumSeverityIssues: 0,
+    lowSeverityIssues: 0,
+    unreadNotifications: 0,
+  };
+}
+
+function getInitials(name: string) {
+  return (
+    name
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toLocaleUpperCase("tr-TR"))
+      .join("") || "MB"
+  );
+}
+
+function OptionPopover({
   value,
   options,
-  isOpen,
-  onToggle,
+  icon,
   onChange,
-  onClose,
 }: {
-  label: string;
   value: string;
   options: FilterOption[];
-  isOpen: boolean;
-  onToggle: () => void;
+  icon: ReactNode;
   onChange: (value: string) => void;
-  onClose: () => void;
 }) {
-  const selectedLabel = options.find((option) => option.value === value)?.label ?? options[0]?.label ?? "";
+  const [open, setOpen] = useState(false);
+  const selectedOption = options.find((option) => option.value === value) ?? options[0];
 
   return (
-    <div
-      style={styles.field}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          onClose();
-        }
-      }}
-    >
-      <span style={styles.fieldLabel}>{label}</span>
-      <div style={styles.dropdownWrap}>
-        <button
-          type="button"
-          className="analytics-action"
-          style={styles.dropdownButton}
-          onClick={onToggle}
-          aria-haspopup="listbox"
-          aria-expanded={isOpen}
-        >
-          <span style={styles.dropdownButtonText}>{selectedLabel}</span>
-          <ChevronDown
-            size={15}
-            style={{
-              ...styles.dropdownChevron,
-              transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" className="h-9 w-full justify-between rounded-lg border-slate-200 bg-white text-xs font-bold">
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <span className="shrink-0 text-indigo-600">{icon}</span>
+            <span className="truncate">{selectedOption?.label ?? "Tümü"}</span>
+          </span>
+          <ChevronDown className={cn("size-4 shrink-0 text-slate-400 transition-transform", open ? "rotate-180" : "")} />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-56 rounded-lg p-1">
+        {options.map((option) => (
+          <button
+            key={option.value || option.label}
+            type="button"
+            className={cn(
+              "flex h-9 w-full items-center justify-between rounded-md px-2.5 text-left text-sm font-semibold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700",
+              option.value === value ? "bg-indigo-50 text-indigo-700" : ""
+            )}
+            onClick={() => {
+              onChange(option.value);
+              setOpen(false);
             }}
-          />
-        </button>
-        {isOpen ? (
-          <div style={styles.dropdownMenu} role="listbox">
-            {options.map((option) => {
-              const selected = option.value === value;
-              return (
-                <button
-                  key={`${label}-${option.value}`}
-                  type="button"
-                  className="analytics-dropdown-option"
-                  style={{
-                    ...styles.dropdownOption,
-                    ...(selected ? styles.dropdownOptionActive : {}),
-                  }}
-                  role="option"
-                  aria-selected={selected}
-                  onClick={() => {
-                    onChange(option.value);
-                    onClose();
-                  }}
-                >
-                  <span>{option.label}</span>
-                  {selected ? <Check size={14} /> : null}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
-      </div>
-    </div>
+          >
+            <span className="truncate">{option.label}</span>
+            {option.value === value ? <Check className="size-4 shrink-0" /> : null}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
   );
 }
 
 export default function AnalyticsPage() {
   const today = useMemo(() => new Date(), []);
-  const dateFromInputRef = useRef<HTMLInputElement | null>(null);
-  const dateToInputRef = useRef<HTMLInputElement | null>(null);
   const [dateFrom, setDateFrom] = useState(
     isoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 30))
   );
@@ -213,14 +205,14 @@ export default function AnalyticsPage() {
   );
   const [departmentFilter, setDepartmentFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
   const [departments, setDepartments] = useState<Department[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [staffSummary, setStaffSummary] = useState<StaffSummaryRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const [openDropdown, setOpenDropdown] = useState<"department" | "status" | null>(null);
-  const pageSize = 10;
+  const [showScrollHint, setShowScrollHint] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -236,8 +228,9 @@ export default function AnalyticsPage() {
 
       setSummary(reportData.summary);
       setStaffSummary(reportData.byStaff ?? []);
-      setDepartments(deptData);
       setCurrentPage(1);
+      setDepartments(deptData);
+      setShowScrollHint(true);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Analiz verisi yüklenemedi.");
@@ -246,33 +239,57 @@ export default function AnalyticsPage() {
     }
   }, [dateFrom, dateTo, departmentFilter, statusFilter]);
 
-  const openDatePicker = (input: HTMLInputElement | null) => {
-    input?.focus();
-    input?.showPicker?.();
-  };
-
   useEffect(() => {
     void load();
   }, [load]);
 
-  const totalHours = useMemo(
-    () => staffSummary.reduce((sum, row) => sum + row.totalHours, 0),
-    [staffSummary]
-  );
+  useEffect(() => {
+    setCurrentPage(1);
+    setShowScrollHint(true);
+  }, [searchTerm, staffSummary.length]);
 
-  const totalNights = useMemo(
-    () => staffSummary.reduce((sum, row) => sum + row.nightCount, 0),
-    [staffSummary]
-  );
+  const filteredRows = useMemo(() => {
+    const normalized = searchTerm.trim().toLocaleLowerCase("tr-TR");
+    if (!normalized) return staffSummary;
 
-  const totalOvertime = useMemo(
-    () => staffSummary.reduce((sum, row) => sum + row.overtimeCount, 0),
-    [staffSummary]
+    return staffSummary.filter((row) =>
+      [row.staffProfileName, row.departmentName]
+        .join(" ")
+        .toLocaleLowerCase("tr-TR")
+        .includes(normalized)
+    );
+  }, [searchTerm, staffSummary]);
+
+  const selectedDateRange = useMemo<DateRange | undefined>(() => {
+    const from = parseLocalDate(dateFrom);
+    const to = parseLocalDate(dateTo);
+    if (!from) return undefined;
+    return { from, to };
+  }, [dateFrom, dateTo]);
+
+  const handleDateRangeSelect = (range: DateRange | undefined) => {
+    if (!range?.from) return;
+    setDateFrom(isoDate(range.from));
+    setDateTo(isoDate(range.to ?? range.from));
+  };
+
+  const totals = useMemo(
+    () =>
+      filteredRows.reduce(
+        (acc, row) => ({
+          hours: acc.hours + row.totalHours,
+          nights: acc.nights + row.nightCount,
+          overtime: acc.overtime + row.overtimeCount,
+          extraHours: acc.extraHours + Math.max(row.extraHours, 0),
+        }),
+        { hours: 0, nights: 0, overtime: 0, extraHours: 0 }
+      ),
+    [filteredRows]
   );
 
   const departmentOptions = useMemo<FilterOption[]>(
     () => [
-      { value: "", label: "Tümü" },
+      { value: "", label: "Tüm birimler" },
       ...departments.map((department) => ({
         value: String(department.id),
         label: department.name,
@@ -281,21 +298,13 @@ export default function AnalyticsPage() {
     [departments]
   );
 
-  const statusOptions = useMemo<FilterOption[]>(
-    () => [
-      { value: "", label: "Tümü" },
-      { value: "planned", label: "Taslak" },
-      { value: "approved", label: "Onaylı" },
-      { value: "cancelled", label: "İptal" },
-    ],
-    []
-  );
-
-  const totalPages = Math.max(1, Math.ceil(staffSummary.length / pageSize));
+  const activeSummary = summary ?? getDefaultSummary();
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const safeCurrentPage = Math.min(currentPage, totalPages);
-  const visibleStart = staffSummary.length === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1;
-  const visibleEnd = Math.min(safeCurrentPage * pageSize, staffSummary.length);
-  const pagedRows = staffSummary.slice((safeCurrentPage - 1) * pageSize, safeCurrentPage * pageSize);
+  const visibleStart = filteredRows.length === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1;
+  const visibleEnd = Math.min(safeCurrentPage * pageSize, filteredRows.length);
+  const pagedRows = filteredRows.slice((safeCurrentPage - 1) * pageSize, safeCurrentPage * pageSize);
+  const maxSummaryValue = Math.max(activeSummary.activeStaff, totals.hours, totals.nights, totals.overtime, 1);
 
   const handleReportDownload = () => {
     const headers = [
@@ -308,7 +317,7 @@ export default function AnalyticsPage() {
       "Fazla Süre",
     ];
     const escapeCsv = (value: string) => `"${value.replaceAll('"', '""')}"`;
-    const rows = staffSummary.map((row) =>
+    const rows = filteredRows.map((row) =>
       [
         row.staffProfileName,
         row.departmentName,
@@ -331,324 +340,310 @@ export default function AnalyticsPage() {
     URL.revokeObjectURL(url);
   };
 
-  const stats = [
+  const summaryStats = [
     {
-      label: "Toplam Personel",
-      value: summary?.activeStaff ?? 0,
-      note: "Aktif personel sayısı",
+      label: "Aktif Personel",
+      value: activeSummary.activeStaff,
+      note: "Analize dahil kadro",
       icon: UsersRound,
-      color: "#4f7df7",
-      tint: "#eef2ff",
+      iconClassName: "bg-indigo-50 text-indigo-600",
+      barClassName: "bg-indigo-100",
+      fillClassName: "bg-indigo-600",
+      basis: activeSummary.activeStaff,
     },
     {
-      label: "Personel Bazlı Toplam Saat",
-      value: formatHours(totalHours),
-      note: "Toplam çalışma saati",
+      label: "Toplam Saat",
+      value: formatHours(totals.hours),
+      note: "Personel bazlı süre",
       icon: Clock3,
-      color: "#14b8a6",
-      tint: "#e8fbf5",
+      iconClassName: "bg-blue-50 text-blue-600",
+      barClassName: "bg-blue-100",
+      fillClassName: "bg-blue-600",
+      basis: totals.hours,
     },
     {
-      label: "Toplam Nöbet",
-      value: totalNights,
-      note: "Seçilen tarih aralığında",
+      label: "Nöbet",
+      value: totals.nights,
+      note: "Seçili aralıkta",
+      icon: Moon,
+      iconClassName: "bg-violet-50 text-violet-600",
+      barClassName: "bg-violet-100",
+      fillClassName: "bg-violet-600",
+      basis: totals.nights,
+    },
+    {
+      label: "Mesai",
+      value: totals.overtime,
+      note: "Ek çalışma adedi",
       icon: BriefcaseBusiness,
-      color: "#8b5cf6",
-      tint: "#f1eafe",
-    },
-    {
-      label: "Toplam Mesai",
-      value: totalOvertime,
-      note: "Seçilen tarih aralığında",
-      icon: CalendarDays,
-      color: "#f97316",
-      tint: "#fff1e8",
+      iconClassName: "bg-amber-50 text-amber-600",
+      barClassName: "bg-amber-100",
+      fillClassName: "bg-amber-500",
+      basis: totals.overtime,
     },
   ];
 
   return (
-    <main style={styles.main}>
-      <style
-        dangerouslySetInnerHTML={{
-          __html: `
-            .analytics-action {
-              transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease, background 150ms ease;
+    <main data-graphic-language="shadcn-ops" style={styles.main}>
+      <section style={styles.pageShell} className="flex min-h-0 flex-col text-slate-950">
+        <header className="mb-5 flex shrink-0 items-start justify-between gap-4 max-md:flex-col">
+          <div className="min-w-0">
+            <h1 className="font-heading text-[26px] font-extrabold leading-tight tracking-normal text-slate-950">
+              Analiz Paneli
+            </h1>
+            <p className="mt-1 text-[15px] font-semibold leading-6 text-slate-500">
+              Personel yükünü, nöbet yoğunluğunu ve fazla süreleri aynı operasyon dilinde izleyin.
+            </p>
+          </div>
+          <Button type="button" variant="outline" className="h-11 rounded-xl border-slate-200 bg-white px-5 text-sm font-bold shadow-sm" onClick={handleReportDownload}>
+            <Download className="size-4" />
+            Raporu indir
+          </Button>
+        </header>
+
+        <section className="mb-3 grid shrink-0 grid-cols-4 gap-3 max-lg:grid-cols-2 max-sm:grid-cols-1" aria-label="Analiz özeti">
+          {summaryStats.map((item) => {
+            const Icon = item.icon;
+            const fillWidth = `${Math.max(8, Math.round((Number(item.basis) / maxSummaryValue) * 100))}%`;
+            return (
+              <Card key={item.label} className="overflow-hidden rounded-xl border-slate-200/90 bg-white shadow-sm">
+                <CardHeader className="p-0">
+                  <div className="grid min-h-[86px] grid-cols-[44px_1fr] gap-3 px-4 py-3">
+                    <span className={cn("grid size-11 place-items-center rounded-lg shadow-sm", item.iconClassName)}>
+                      <Icon className="size-5" />
+                    </span>
+                    <div className="min-w-0 self-center">
+                      <p className="truncate text-xs font-bold text-slate-500">{item.label}</p>
+                      <p className="font-data mt-1 text-[22px] font-extrabold leading-none text-slate-950">{item.value}</p>
+                      <p className="mt-1 truncate text-xs font-semibold text-slate-500">{item.note}</p>
+                    </div>
+                  </div>
+                  <div className={cn("mx-4 mb-3 h-0.5 rounded-full", item.barClassName)}>
+                    <div className={cn("h-full rounded-full", item.fillClassName)} style={{ width: fillWidth }} />
+                  </div>
+                </CardHeader>
+              </Card>
+            );
+          })}
+        </section>
+
+        <section style={styles.tableSection}>
+          <style>{`
+            .analytics-table-row {
+              transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
             }
-            .analytics-action:hover:not(:disabled) {
+
+            .analytics-table-row:hover {
               transform: translateY(-1px);
-              box-shadow: 0 12px 24px rgba(79, 70, 229, 0.14);
-              border-color: #c7d2fe !important;
+              box-shadow: inset 0 0 0 1px rgba(191, 219, 254, 0.7), 0 18px 36px -32px rgba(37, 99, 235, 0.5);
             }
-            .analytics-action:active:not(:disabled) {
-              transform: translateY(0) scale(0.98);
+
+            .analytics-table-row:hover td {
+              background: linear-gradient(90deg, rgba(248, 251, 255, 0.98) 0%, rgba(255,255,255,0.98) 100%);
             }
-            .analytics-action:disabled {
-              opacity: 0.55;
-              cursor: not-allowed;
+
+            .analytics-table-scroll {
+              scrollbar-width: none;
+              -ms-overflow-style: none;
             }
-            .analytics-dropdown-option {
-              transition: transform 140ms ease, background 140ms ease, color 140ms ease;
+
+            .analytics-table-scroll::-webkit-scrollbar {
+              width: 0;
+              height: 0;
+              display: none;
             }
-            .analytics-dropdown-option:hover {
-              transform: translateX(2px);
-              background: linear-gradient(135deg, #eef2ff 0%, #ffffff 100%) !important;
-              color: #4f46e5 !important;
+
+            .analytics-scroll-hint {
+              animation: analyticsScrollHintFade 4.2s ease 1.2s forwards;
             }
-            .analytics-date::-webkit-calendar-picker-indicator {
-              opacity: 0;
-              cursor: pointer;
+
+            @keyframes analyticsScrollHintFade {
+              0%, 42% {
+                opacity: 1;
+                transform: translateY(0);
+              }
+              100% {
+                opacity: 0;
+                transform: translateY(8px);
+              }
             }
-            .analytics-row {
-              transition: background 150ms ease, transform 150ms ease;
-            }
-            .analytics-row:hover {
-              background: #fbfdff !important;
-            }
-          `,
-        }}
-      />
-
-      <header style={styles.header}>
-        <div>
-          <div style={styles.titleRow}>
-            <h1 style={styles.title}>Analiz Paneli</h1>
-            <span
-              style={styles.titleInfoBadge}
-              title="Seçtiğiniz tarih aralığındaki personel çalışma verilerini analiz edin."
-            >
-              i
-            </span>
-          </div>
-        </div>
-        <button type="button" className="analytics-action" style={styles.reportButton} onClick={handleReportDownload}>
-          <Download size={16} />
-          Raporu İndir
-        </button>
-      </header>
-
-      <section style={styles.filterCard}>
-        <AnalyticsDropdown
-          label="Birim"
-          value={departmentFilter}
-          options={departmentOptions}
-          isOpen={openDropdown === "department"}
-          onToggle={() => setOpenDropdown((current) => (current === "department" ? null : "department"))}
-          onChange={setDepartmentFilter}
-          onClose={() => setOpenDropdown(null)}
-        />
-
-        <AnalyticsDropdown
-          label="Durum"
-          value={statusFilter}
-          options={statusOptions}
-          isOpen={openDropdown === "status"}
-          onToggle={() => setOpenDropdown((current) => (current === "status" ? null : "status"))}
-          onChange={setStatusFilter}
-          onClose={() => setOpenDropdown(null)}
-        />
-
-        <label style={styles.field}>
-          <span style={styles.fieldLabel}>Başlangıç</span>
-          <span style={styles.selectWrap}>
-            <input
-              ref={dateFromInputRef}
-              className="analytics-date"
-              type="date"
-              style={styles.fieldInput}
-              value={dateFrom}
-              onChange={(event) => setDateFrom(event.target.value)}
-            />
-            <button
-              type="button"
-              className="analytics-action"
-              style={styles.dateIconButton}
-              aria-label="Başlangıç tarihi seç"
-              onClick={() => openDatePicker(dateFromInputRef.current)}
-            >
-              <CalendarDays size={15} />
-            </button>
-          </span>
-        </label>
-
-        <label style={styles.field}>
-          <span style={styles.fieldLabel}>Bitiş</span>
-          <span style={styles.selectWrap}>
-            <input
-              ref={dateToInputRef}
-              className="analytics-date"
-              type="date"
-              style={styles.fieldInput}
-              value={dateTo}
-              onChange={(event) => setDateTo(event.target.value)}
-            />
-            <button
-              type="button"
-              className="analytics-action"
-              style={styles.dateIconButton}
-              aria-label="Bitiş tarihi seç"
-              onClick={() => openDatePicker(dateToInputRef.current)}
-            >
-              <CalendarDays size={15} />
-            </button>
-          </span>
-        </label>
-
-        <button
-          type="button"
-          className="analytics-action"
-          onClick={() => void load()}
-          disabled={loading}
-          style={styles.analyzeButton}
-        >
-          <BarChart3 size={17} />
-          Analiz Et
-        </button>
-      </section>
-
-      {error ? <p style={styles.errorText}>{error}</p> : null}
-
-      <section style={styles.statsGrid}>
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <article key={stat.label} style={{ ...styles.statCard, borderLeftColor: stat.color }}>
-              <div style={{ ...styles.statIcon, background: stat.tint, color: stat.color }}>
-                <Icon size={28} />
+          `}</style>
+          <div style={styles.tableHeader}>
+            <div style={styles.tableTitleBlock}>
+              <div className="analytics-table-title-row" style={styles.tableTitleRow}>
+                <h2 style={styles.tableTitle}>Personel Çalışma Özeti</h2>
+                <div className="analytics-table-header-controls grid grid-cols-[170px_170px_230px_minmax(220px,1fr)_auto] items-center gap-2 max-xl:grid-cols-[160px_160px_220px_minmax(180px,1fr)_auto] max-lg:w-full max-lg:grid-cols-1" style={styles.tableHeaderControls}>
+                  <OptionPopover
+                    value={departmentFilter}
+                    options={departmentOptions}
+                    icon={<Building2 className="size-4" />}
+                    onChange={setDepartmentFilter}
+                  />
+                  <OptionPopover
+                    value={statusFilter}
+                    options={statusOptions}
+                    icon={<Filter className="size-4" />}
+                    onChange={setStatusFilter}
+                  />
+                  <DatePicker02
+                    value={selectedDateRange}
+                    onChange={handleDateRangeSelect}
+                    showLabel={false}
+                    triggerLabel="Tarih aralığı seç"
+                    className="min-w-0"
+                  />
+                  <div className="relative min-w-0">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      value={searchTerm}
+                      onChange={(event) => setSearchTerm(event.target.value)}
+                      placeholder="Personel veya birim ara..."
+                      className="h-9 rounded-lg border-slate-200 bg-white pl-9 text-xs font-semibold shadow-none"
+                    />
+                  </div>
+                  <Button type="button" variant="outline" size="icon" className="h-9 w-9 rounded-lg border-slate-200 bg-white shadow-none" onClick={() => void load()} disabled={loading} aria-label="Analizi yenile">
+                    <RefreshCw className={cn("size-4", loading ? "animate-spin" : "")} />
+                  </Button>
+                </div>
               </div>
-              <div style={styles.statContent}>
-                <span style={styles.statLabel}>{stat.label}</span>
-                <strong style={styles.statValue}>{stat.value}</strong>
-                <span style={styles.statNote}>
-                  <span style={{ ...styles.statDot, background: stat.color }} />
-                  {stat.note}
-                </span>
+            </div>
+          </div>
+
+          {error ? (
+            <p className="mx-5 mb-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">{error}</p>
+          ) : null}
+
+          {loading ? (
+            <p style={styles.stateText}>Yükleniyor...</p>
+          ) : (
+            <>
+              <div className="analytics-table-scroll relative" style={styles.tableWrap} onScroll={() => setShowScrollHint(false)}>
+                <table style={styles.table}>
+                  <colgroup>
+                    <col style={{ width: "25%" }} />
+                    <col style={{ width: "16%" }} />
+                    <col style={{ width: "13%" }} />
+                    <col style={{ width: "10%" }} />
+                    <col style={{ width: "10%" }} />
+                    <col style={{ width: "13%" }} />
+                    <col style={{ width: "13%" }} />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th style={{ ...styles.th, textAlign: "left" }}>Personel</th>
+                      <th style={styles.th}>Birim</th>
+                      <th style={styles.th}>Toplam Saat</th>
+                      <th style={styles.th}>Nöbet</th>
+                      <th style={styles.th}>Mesai</th>
+                      <th style={styles.th}>Zorunlu Süre</th>
+                      <th style={styles.th}>Fazla Süre</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pagedRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} style={{ ...styles.td, textAlign: "center", color: "#94a3b8" }}>
+                          Filtreye uygun analiz kaydı bulunamadı.
+                        </td>
+                      </tr>
+                    ) : (
+                      pagedRows.map((row, index) => (
+                        <tr key={`${row.staffProfileId ?? row.staffProfileName}-${index}`} className="analytics-table-row" style={styles.tableRow}>
+                          <td style={{ ...styles.td, textAlign: "left" }}>
+                            <div className="inline-flex min-w-0 items-center justify-start gap-3">
+                              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-50 font-data text-xs font-extrabold text-indigo-700">
+                                {getInitials(row.staffProfileName)}
+                              </span>
+                              <span className="grid min-w-0 gap-0.5 text-left">
+                                <span className="truncate text-sm font-extrabold text-slate-950">{row.staffProfileName}</span>
+                                <span className="truncate text-xs font-semibold text-slate-500">
+                                  Toplam görev: {row.assignmentCount ?? row.nightCount + row.overtimeCount}
+                                </span>
+                              </span>
+                            </div>
+                          </td>
+                          <td style={styles.td}>
+                            <Badge variant="outline" className="justify-center gap-1.5 rounded-md border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-slate-700">
+                              <Building2 className="size-3.5" />
+                              {row.departmentName || "-"}
+                            </Badge>
+                          </td>
+                          <td style={styles.td}>
+                            <span className="font-data text-xs font-extrabold text-slate-800">{formatHours(row.totalHours)} sa</span>
+                          </td>
+                          <td style={styles.td}>
+                            <Badge variant="outline" className="rounded-md border-violet-200 bg-violet-50 px-2.5 py-1 font-bold text-violet-700">
+                              <Moon className="size-3.5" />
+                              {row.nightCount}
+                            </Badge>
+                          </td>
+                          <td style={styles.td}>
+                            <Badge variant="outline" className="rounded-md border-amber-200 bg-amber-50 px-2.5 py-1 font-bold text-amber-700">
+                              <BriefcaseBusiness className="size-3.5" />
+                              {row.overtimeCount}
+                            </Badge>
+                          </td>
+                          <td style={styles.td}>
+                            <span className="font-data text-xs font-extrabold text-slate-700">{formatHours(row.mandatoryHours)} sa</span>
+                          </td>
+                          <td style={styles.td}>
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "rounded-md px-2.5 py-1 font-bold",
+                                row.extraHours > 0 ? surplusTone.elevated : surplusTone.balanced
+                              )}
+                            >
+                              {row.extraHours > 0 ? `${formatHours(row.extraHours)} sa` : "Dengeli"}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+                {pagedRows.length > 0 && showScrollHint ? (
+                  <div className="analytics-scroll-hint pointer-events-none sticky bottom-3 z-20 mx-auto grid size-9 place-items-center rounded-full border border-slate-200 bg-white/95 text-slate-500 shadow-sm" aria-label="Liste kaydırılabilir" role="img">
+                    <ChevronDown className="size-4" aria-hidden="true" />
+                  </div>
+                ) : null}
               </div>
-            </article>
-          );
-        })}
-      </section>
 
-      <section style={styles.tableSection}>
-        <div style={styles.tableHeader}>
-          <div style={styles.tableTitleWrap}>
-            <h2 style={styles.tableTitle}>Personel Çalışma Özeti</h2>
-            <span
-              style={styles.infoBadge}
-              title="Her personelin seçilen tarih aralığındaki toplam saatlerini ve vardiya dağılımını gösterir."
-            >
-              i
-            </span>
-          </div>
-        </div>
-
-        <div style={styles.tableWrap}>
-          <table style={styles.table}>
-            <thead>
-              <tr>
-                <th style={styles.th}>Personel</th>
-                <th style={styles.th}>Birim</th>
-                <th style={styles.th}>Toplam Saat</th>
-                <th style={{ ...styles.th, textAlign: "center" }}>Nöbet</th>
-                <th style={{ ...styles.th, textAlign: "center" }}>Mesai</th>
-                <th style={styles.th}>Zorunlu Süre</th>
-                <th style={styles.th}>Fazla Süre</th>
-                <th style={{ ...styles.th, width: 42 }} />
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={8} style={styles.emptyCell}>
-                    Analiz verisi yükleniyor...
-                  </td>
-                </tr>
-              ) : pagedRows.length === 0 ? (
-                <tr>
-                  <td colSpan={8} style={styles.emptyCell}>
-                    Analiz sonucu bulunamadı.
-                  </td>
-                </tr>
-              ) : (
-                pagedRows.map((row, index) => (
-                  <tr
-                    key={`${row.staffProfileId ?? row.staffProfileName}-${index}`}
-                    className="analytics-row"
-                    style={{
-                      ...styles.tableRow,
-                      background: index % 2 === 0 ? "#ffffff" : "#fbfcff",
-                    }}
-                  >
-                    <td style={styles.td}>
-                      <div style={styles.nameCell}>
-                        <div style={{ ...styles.avatar, background: getAvatarGradient(row.staffProfileName) }}>
-                          {getInitials(row.staffProfileName)}
-                        </div>
-                        <div>
-                          <p style={styles.nameText}>{row.staffProfileName}</p>
-                          <p style={styles.nameSubtext}>
-                            Toplam görev: {row.assignmentCount ?? row.nightCount + row.overtimeCount}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td style={styles.td}>{row.departmentName || "-"}</td>
-                    <td style={styles.td}>{formatHours(row.totalHours)} saat</td>
-                    <td style={{ ...styles.td, textAlign: "center" }}>
-                      <span style={styles.nightBadge}>{row.nightCount}</span>
-                    </td>
-                    <td style={{ ...styles.td, textAlign: "center" }}>
-                      <span style={styles.overtimeBadge}>{row.overtimeCount}</span>
-                    </td>
-                    <td style={styles.td}>{formatHours(row.mandatoryHours)} saat</td>
-                    <td style={styles.td}>
-                      {row.extraHours > 0 ? `${formatHours(row.extraHours)} saat` : "-"}
-                    </td>
-                    <td style={{ ...styles.td, textAlign: "right" }}>
-                      <button type="button" className="analytics-action" style={styles.moreButton} aria-label="Detay">
-                        <MoreHorizontal size={18} />
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <footer style={styles.tableFooter}>
-          <div style={styles.footerSummary}>
-            <span>Toplam {summary?.activeStaff ?? staffSummary.length} personel</span>
-            <span style={styles.footerDot}>•</span>
-            <span>{staffSummary.length} kayıttan {visibleStart} - {visibleEnd} arası gösteriliyor</span>
-          </div>
-          <div style={styles.pagination}>
-            <button
-              type="button"
-              className="analytics-action"
-              style={styles.pageButton}
-              onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-              disabled={safeCurrentPage === 1}
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <button type="button" style={{ ...styles.pageButton, ...styles.pageButtonActive }}>
-              {safeCurrentPage}
-            </button>
-            <button
-              type="button"
-              className="analytics-action"
-              style={styles.pageButton}
-              onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
-              disabled={safeCurrentPage === totalPages}
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
-          <button type="button" className="analytics-action" style={styles.pageSizeButton}>
-            10 / sayfa
-            <ChevronDown size={14} />
-          </button>
-        </footer>
+              <footer className="grid min-h-14 shrink-0 grid-cols-[1fr_auto_auto] items-center gap-3 border-t border-slate-200 bg-white/95 px-4 py-2 text-xs font-bold text-slate-500 max-md:grid-cols-1">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="truncate">Toplam {filteredRows.length} kayıt</span>
+                  <span className="text-slate-300">/</span>
+                  <span className="truncate">{visibleStart} - {visibleEnd} arası gösteriliyor</span>
+                </div>
+                <Button type="button" variant="outline" size="sm" className="h-9 justify-self-end rounded-lg border-slate-200 bg-white text-xs font-bold max-md:justify-self-start">
+                  10 / sayfa
+                  <ChevronDown className="size-4" />
+                </Button>
+                <div className="flex items-center justify-end gap-1 max-md:justify-start">
+                  <Button type="button" variant="outline" size="icon" className="h-9 w-9 rounded-lg border-slate-200 bg-white text-slate-500" disabled={safeCurrentPage <= 1} onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} aria-label="Önceki sayfa">
+                    <ChevronLeft className="size-4" />
+                  </Button>
+                  {Array.from({ length: Math.min(totalPages, 3) }, (_, pageIndex) => pageIndex + 1).map((page) => (
+                    <Button
+                      key={page}
+                      type="button"
+                      variant={safeCurrentPage === page ? "default" : "outline"}
+                      size="icon"
+                      className="h-9 w-9 rounded-lg text-xs font-bold"
+                      onClick={() => setCurrentPage(page)}
+                      aria-current={safeCurrentPage === page ? "page" : undefined}
+                    >
+                      {page}
+                    </Button>
+                  ))}
+                  <Button type="button" variant="outline" size="icon" className="h-9 w-9 rounded-lg border-slate-200 bg-white text-slate-500" disabled={safeCurrentPage >= totalPages} onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))} aria-label="Sonraki sayfa">
+                    <ChevronRight className="size-4" />
+                  </Button>
+                </div>
+              </footer>
+            </>
+          )}
+        </section>
       </section>
     </main>
   );
@@ -656,289 +651,27 @@ export default function AnalyticsPage() {
 
 const styles: Record<string, CSSProperties> = {
   main: {
-    minHeight: "100%",
+    padding: "24px 28px 18px",
+    fontFamily: "var(--font-body), Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
     height: "100%",
-    display: "flex",
-    flexDirection: "column",
-    gap: 18,
-    padding: "26px 34px",
-    boxSizing: "border-box",
+    minHeight: 0,
     overflow: "hidden",
-    background:
-      "radial-gradient(circle at 14% 0%, rgba(79, 70, 229, 0.06), transparent 28%), linear-gradient(180deg, #f9fbff 0%, #f3f7fc 100%)",
-    fontFamily: "'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-    color: "#101936",
+    boxSizing: "border-box",
+    background: "transparent",
   },
-  header: {
-    display: "flex",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 18,
-  },
-  title: {
-    margin: 0,
-    fontSize: 26,
-    lineHeight: 1.15,
-    fontWeight: 700,
-    color: "#0f1735",
-    letterSpacing: "-0.03em",
-  },
-  titleRow: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 9,
-  },
-  titleInfoBadge: {
-    width: 18,
-    height: 18,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: "50%",
-    background: "#eef2ff",
-    color: "#5b50f6",
-    fontSize: 11,
-    fontWeight: 700,
-    cursor: "help",
-  },
-  subtitle: {
-    margin: "8px 0 0",
-    fontSize: 13,
-    lineHeight: 1.5,
-    fontWeight: 500,
-    color: "#6a7898",
-  },
-  reportButton: {
-    minWidth: 136,
-    height: 42,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 9,
-    border: "1px solid #dce5f5",
-    borderRadius: 8,
-    background: "#ffffff",
-    color: "#5b50f6",
-    fontSize: 13,
-    fontWeight: 700,
-    cursor: "pointer",
-    boxShadow: "0 10px 26px rgba(15, 23, 42, 0.05)",
-  },
-  filterCard: {
-    display: "grid",
-    gridTemplateColumns: "1.05fr 1.05fr 1fr 1fr auto",
-    gap: 18,
-    alignItems: "end",
-    padding: 20,
-    borderRadius: 10,
-    border: "1px solid #dce5f5",
-    background: "rgba(255,255,255,0.92)",
-    boxShadow: "0 18px 38px rgba(15, 23, 42, 0.07)",
-  },
-  field: {
+  pageShell: {
+    height: "100%",
+    minHeight: 0,
+    width: "100%",
+    maxWidth: 1480,
+    margin: "0 auto",
     display: "flex",
     flexDirection: "column",
-    gap: 8,
-    minWidth: 0,
-  },
-  fieldLabel: {
-    fontSize: 11,
-    fontWeight: 700,
-    color: "#243754",
-  },
-  selectWrap: {
-    position: "relative",
-    display: "block",
-  },
-  dropdownWrap: {
-    position: "relative",
-    display: "block",
-  },
-  dropdownButton: {
-    width: "100%",
-    height: 40,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    border: "1px solid #d9e4f4",
-    borderRadius: 7,
-    background: "linear-gradient(180deg, #ffffff 0%, #fbfdff 100%)",
-    color: "#34425f",
-    fontSize: 13,
-    fontWeight: 600,
-    fontFamily: "inherit",
-    padding: "0 12px 0 14px",
-    outline: "none",
-    boxSizing: "border-box",
-    cursor: "pointer",
-  },
-  dropdownButtonText: {
-    minWidth: 0,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  dropdownChevron: {
-    color: "#52627f",
-    flex: "0 0 auto",
-    transition: "transform 160ms ease",
-  },
-  dropdownMenu: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: "calc(100% + 8px)",
-    zIndex: 30,
-    maxHeight: 230,
-    overflow: "auto",
-    padding: 6,
-    border: "1px solid #d9e4f4",
-    borderRadius: 12,
-    background: "rgba(255,255,255,0.98)",
-    boxShadow: "0 18px 38px rgba(15, 23, 42, 0.14)",
-    backdropFilter: "blur(14px)",
-  },
-  dropdownOption: {
-    width: "100%",
-    minHeight: 34,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    border: "none",
-    borderRadius: 9,
-    padding: "0 10px",
+    borderRadius: 0,
+    padding: 0,
     background: "transparent",
-    color: "#34425f",
-    fontSize: 12,
-    fontWeight: 600,
-    fontFamily: "inherit",
-    textAlign: "left",
-    cursor: "pointer",
-  },
-  dropdownOptionActive: {
-    background: "linear-gradient(135deg, #eef2ff 0%, #f8fbff 100%)",
-    color: "#4f46e5",
-    boxShadow: "inset 0.5px 0 0 #6d5dfc",
-  },
-  fieldInput: {
-    width: "100%",
-    height: 40,
-    border: "1px solid #d9e4f4",
-    borderRadius: 7,
-    background: "#ffffff",
-    color: "#34425f",
-    fontSize: 13,
-    fontWeight: 500,
-    fontFamily: "inherit",
-    padding: "0 38px 0 14px",
-    outline: "none",
-    boxSizing: "border-box",
-  },
-  fieldIcon: {
-    position: "absolute",
-    right: 13,
-    top: 12,
-    color: "#52627f",
-    pointerEvents: "none",
-  },
-  dateIconButton: {
-    position: "absolute",
-    right: 8,
-    top: 6,
-    width: 28,
-    height: 28,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    border: "1px solid transparent",
-    borderRadius: 7,
-    background: "transparent",
-    color: "#52627f",
-    cursor: "pointer",
-  },
-  analyzeButton: {
-    height: 48,
-    minWidth: 130,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    border: "none",
-    borderRadius: 8,
-    background: "linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%)",
-    color: "#ffffff",
-    fontSize: 13,
-    fontWeight: 700,
-    fontFamily: "inherit",
-    cursor: "pointer",
-    boxShadow: "0 16px 28px rgba(79, 70, 229, 0.28)",
-  },
-  errorText: {
-    margin: "-4px 0 0",
-    color: "#dc2626",
-    fontSize: 13,
-    fontWeight: 600,
-  },
-  statsGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-    gap: 22,
-  },
-  statCard: {
-    minHeight: 112,
-    display: "flex",
-    alignItems: "center",
-    gap: 18,
-    padding: "18px 22px",
-    borderRadius: 10,
-    border: "1px solid #e0e7f2",
-    borderLeft: "2px solid",
-    background: "rgba(255,255,255,0.94)",
-    boxShadow: "0 18px 38px rgba(15, 23, 42, 0.07)",
-    boxSizing: "border-box",
-  },
-  statIcon: {
-    width: 68,
-    height: 68,
-    borderRadius: "50%",
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flex: "0 0 auto",
-  },
-  statContent: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 7,
-    minWidth: 0,
-  },
-  statLabel: {
-    fontSize: 12,
-    fontWeight: 700,
-    color: "#667396",
-  },
-  statValue: {
-    fontSize: 28,
-    lineHeight: 1,
-    fontWeight: 700,
-    color: "#101936",
-    letterSpacing: "-0.03em",
-  },
-  statNote: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 8,
-    color: "#667396",
-    fontSize: 12,
-    fontWeight: 500,
-  },
-  statDot: {
-    width: 7,
-    height: 7,
-    borderRadius: "50%",
-    flex: "0 0 auto",
+    border: "0",
+    boxShadow: "none",
   },
   tableSection: {
     flex: 1,
@@ -946,216 +679,88 @@ const styles: Record<string, CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     overflow: "hidden",
-    borderRadius: 10,
-    border: "1px solid #dce5f5",
-    background: "rgba(255,255,255,0.94)",
-    boxShadow: "0 20px 45px rgba(15, 23, 42, 0.08)",
+    borderRadius: 18,
+    border: "1px solid rgba(218,226,244,0.96)",
+    background: "rgba(255,255,255,0.95)",
+    boxShadow: "0 18px 42px rgba(23,37,84,0.08)",
   },
   tableHeader: {
-    minHeight: 58,
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    alignItems: "stretch",
+    gap: 18,
+    padding: "14px 22px 12px",
+    borderBottom: "1px solid #e7edf7",
+    flexShrink: 0,
+  },
+  tableHeaderControls: {
+    flex: "1 1 780px",
+    maxWidth: 1020,
+    minWidth: 0,
+    marginLeft: "auto",
+  },
+  tableTitleBlock: {
+    width: "100%",
+    minWidth: 0,
+  },
+  tableTitle: {
+    flex: "0 0 auto",
+    margin: 0,
+    color: "#111b38",
+    fontSize: 19,
+    lineHeight: 1.2,
+    fontWeight: 700,
+    letterSpacing: 0,
+  },
+  tableTitleRow: {
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: "0 20px",
-    borderBottom: "1px solid #eef2f7",
+    gap: 18,
+    flexWrap: "wrap",
+    position: "relative",
   },
-  tableTitleWrap: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 8,
-  },
-  tableTitle: {
+  stateText: {
+    padding: 24,
     margin: 0,
-    fontSize: 16,
-    fontWeight: 700,
-    color: "#101936",
-  },
-  infoBadge: {
-    width: 17,
-    height: 17,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: "50%",
-    background: "#eef2ff",
-    color: "#5b50f6",
-    fontSize: 11,
-    fontWeight: 700,
-    cursor: "help",
+    color: "#64748b",
+    fontSize: 13,
+    fontWeight: 600,
   },
   tableWrap: {
     flex: 1,
     minHeight: 0,
     overflow: "auto",
-    padding: 0,
   },
   table: {
     width: "100%",
     borderCollapse: "separate",
     borderSpacing: 0,
-    tableLayout: "fixed",
   },
   th: {
     position: "sticky",
     top: 0,
     zIndex: 2,
-    height: 43,
-    padding: "0 10px",
-    borderBottom: "1px solid #e5ebf5",
-    background: "#fafcff",
-    color: "#64718f",
+    background: "linear-gradient(180deg, #fbfdff 0%, #f7faff 100%)",
+    padding: "9px 18px",
+    color: "#667391",
     fontSize: 12,
-    fontWeight: 700,
-    textAlign: "left",
+    fontWeight: 800,
+    textAlign: "center",
     whiteSpace: "nowrap",
-  },
-  tableRow: {
-    height: 58,
+    borderBottom: "1px solid #e7edf7",
   },
   td: {
-    padding: "8px 10px",
-    borderBottom: "1px solid #edf1f7",
-    color: "#223252",
+    padding: "13px 18px",
+    color: "#263754",
     fontSize: 13,
-    fontWeight: 500,
+    fontWeight: 650,
     verticalAlign: "middle",
-  },
-  emptyCell: {
-    padding: "34px 20px",
-    color: "#8190ad",
-    fontSize: 13,
     textAlign: "center",
-  },
-  nameCell: {
-    display: "flex",
-    alignItems: "center",
-    gap: 12,
-    minWidth: 0,
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: "50%",
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#ffffff",
-    fontSize: 12,
-    fontWeight: 700,
-    flex: "0 0 auto",
-    boxShadow: "0 8px 18px rgba(79, 70, 229, 0.18)",
-  },
-  nameText: {
-    margin: 0,
-    color: "#101936",
-    fontSize: 13,
-    fontWeight: 700,
-    lineHeight: 1.25,
-  },
-  nameSubtext: {
-    margin: "3px 0 0",
-    color: "#7583a1",
-    fontSize: 11,
-    fontWeight: 500,
-  },
-  nightBadge: {
-    minWidth: 28,
-    height: 28,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 7,
-    background: "#eee7ff",
-    color: "#7c3aed",
-    fontSize: 13,
-    fontWeight: 700,
-  },
-  overtimeBadge: {
-    minWidth: 28,
-    height: 28,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 7,
-    background: "#fff1cf",
-    color: "#f59e0b",
-    fontSize: 13,
-    fontWeight: 700,
-  },
-  moreButton: {
-    width: 30,
-    height: 30,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    border: "none",
-    borderRadius: 8,
-    background: "transparent",
-    color: "#243754",
-    cursor: "pointer",
-  },
-  tableFooter: {
-    minHeight: 62,
-    display: "grid",
-    gridTemplateColumns: "1fr auto 1fr",
-    alignItems: "center",
-    gap: 16,
-    padding: "0 20px",
-    borderTop: "1px solid #e5ebf5",
+    borderBottom: "1px solid #edf2f8",
     background: "#ffffff",
   },
-  footerSummary: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 9,
-    color: "#6d7b98",
-    fontSize: 12,
-    fontWeight: 600,
-    whiteSpace: "nowrap",
-  },
-  footerDot: {
-    color: "#a8b3c7",
-  },
-  pagination: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  pageButton: {
-    width: 34,
-    height: 34,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    border: "1px solid #dce5f5",
-    borderRadius: 8,
-    background: "#ffffff",
-    color: "#52627f",
-    fontSize: 13,
-    fontWeight: 700,
-    cursor: "pointer",
-  },
-  pageButtonActive: {
-    borderColor: "#ddd6fe",
-    background: "#f3efff",
-    color: "#6d28d9",
-    boxShadow: "0 10px 22px rgba(124, 58, 237, 0.12)",
-  },
-  pageSizeButton: {
-    justifySelf: "end",
-    height: 36,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    padding: "0 14px",
-    border: "1px solid #dce5f5",
-    borderRadius: 8,
-    background: "#ffffff",
-    color: "#465674",
-    fontSize: 12,
-    fontWeight: 700,
-    cursor: "pointer",
+  tableRow: {
+    cursor: "default",
   },
 };

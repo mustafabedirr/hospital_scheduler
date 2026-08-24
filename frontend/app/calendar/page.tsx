@@ -213,7 +213,7 @@ export default function CalendarPage() {
 
   if (variant === "loading") {
     return (
-      <main className="my-3 ml-[10px] mr-4 grid h-[calc(100%-24px)] place-items-center overflow-hidden bg-[#f5f7fb] font-sans text-sm font-bold text-[#63708a]">
+      <main className="grid h-full place-items-center overflow-hidden bg-transparent font-sans text-sm font-bold text-[#63708a]">
         Takvim yükleniyor...
       </main>
     );
@@ -223,13 +223,13 @@ export default function CalendarPage() {
     return (
       <main
         style={{
-          padding: "24px 30px",
+          padding: 0,
           fontFamily: "'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           height: "100%",
           minHeight: 0,
           overflow: "hidden",
           boxSizing: "border-box",
-          background: "linear-gradient(135deg, #f8fbff 0%, #f3f7ff 100%)",
+          background: "transparent",
         }}
       >
         <CalendarBoard />
@@ -452,7 +452,7 @@ function StaffCalendarPage() {
   };
 
   return (
-    <main className="my-3 ml-[10px] mr-4 h-[calc(100%-24px)] overflow-hidden bg-[#f5f7fb] font-sans text-[#0d1b4c]">
+    <main className="h-full overflow-hidden bg-transparent font-sans text-[#0d1b4c]">
       <div className="grid h-full max-w-none gap-2">
         <section className="grid min-h-0 gap-3 xl:grid-cols-[minmax(0,1fr)_340px]">
           <Surface className="flex min-h-0 flex-col gap-2 p-3">

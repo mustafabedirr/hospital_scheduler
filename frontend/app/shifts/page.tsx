@@ -6,13 +6,16 @@ import {
   Check,
   ChevronDown,
   Clock,
+  Download,
   FileText,
   Filter,
   Moon,
   Pencil,
+  Plus,
   BriefcaseBusiness,
   ClipboardList,
   MoreHorizontal,
+  RefreshCw,
   TrendingUp,
   Tag,
   Trash2,
@@ -79,6 +82,8 @@ type ModalDropdownProps = {
 type FilterDropdownProps = {
   value: string;
   options: DropdownOption[];
+  ariaLabel: string;
+  width?: number;
   onChange: (value: string) => void;
 };
 
@@ -239,13 +244,13 @@ function ModalDropdown({
   );
 }
 
-function FilterDropdown({ value, options, onChange }: FilterDropdownProps) {
+function FilterDropdown({ value, options, ariaLabel, width, onChange }: FilterDropdownProps) {
   const [open, setOpen] = useState(false);
   const selectedOption = options.find((option) => option.value === value) ?? options[0];
 
   return (
     <div
-      style={styles.filterDropdown}
+      style={{ ...styles.filterDropdown, ...(width ? { width, minWidth: width } : {}) }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
           setOpen(false);
@@ -259,6 +264,7 @@ function FilterDropdown({ value, options, onChange }: FilterDropdownProps) {
         onClick={() => setOpen((current) => !current)}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-label={`${ariaLabel}: ${selectedOption?.label ?? "Tümü"}`}
       >
         <span style={styles.filterDropdownValue}>{selectedOption?.label ?? "Tümü"}</span>
         <span
@@ -312,8 +318,6 @@ export default function ShiftsPage() {
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<"" | "planned" | "approved" | "cancelled">("");
   const [departmentFilter, setDepartmentFilter] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
   const [savingBulk, setSavingBulk] = useState<"approve" | "delete" | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [editingAssignmentId, setEditingAssignmentId] = useState<number | null>(null);
@@ -321,6 +325,7 @@ export default function ShiftsPage() {
   const [creating, setCreating] = useState(false);
   const [createSuccess, setCreateSuccess] = useState(false);
   const [createErrorFields, setCreateErrorFields] = useState<CreateField[]>([]);
+  const [showScrollHint, setShowScrollHint] = useState(true);
   const [newAssignment, setNewAssignment] = useState({
     shiftName: "",
     departmentId: "",
@@ -340,8 +345,6 @@ export default function ShiftsPage() {
       const query = new URLSearchParams();
       if (statusFilter) query.set("status", statusFilter);
       if (departmentFilter) query.set("department", departmentFilter);
-      if (startDate) query.set("date_from", startDate);
-      if (endDate) query.set("date_to", endDate);
 
       const suffix = query.toString();
       const [assignmentResponse, departmentResponse, staffResponse, shiftTypeResponse] = await Promise.all([
@@ -363,11 +366,15 @@ export default function ShiftsPage() {
     } finally {
       setLoading(false);
     }
-  }, [departmentFilter, endDate, startDate, statusFilter]);
+  }, [departmentFilter, statusFilter]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    setShowScrollHint(true);
+  }, [departmentFilter, rows.length, statusFilter]);
 
   const counts = useMemo(() => {
     return rows.reduce(
@@ -386,8 +393,6 @@ export default function ShiftsPage() {
     const payload = {
       departmentId: departmentFilter || undefined,
       status: statusFilter || undefined,
-      startDate: startDate || undefined,
-      endDate: endDate || undefined,
     };
     setSavingBulk(action);
     try {
@@ -507,14 +512,14 @@ export default function ShiftsPage() {
       departmentId: departmentFilter || (departments[0] ? String(departments[0].id) : ""),
       staffProfileId: "",
       shiftTypeId: "",
-      assignmentDate: startDate || "",
+      assignmentDate: "",
       startTime: "08:00",
       endTime: "16:00",
       isNightShift: false,
       status: "planned",
       notes: "",
     });
-  }, [departmentFilter, departments, startDate]);
+  }, [departmentFilter, departments]);
 
   const openCreateModal = () => {
     resetCreateForm();
@@ -614,8 +619,6 @@ export default function ShiftsPage() {
       try {
         const params = new URLSearchParams({ department: departmentFilter });
         if (statusFilter) params.set("status", statusFilter);
-        if (startDate) params.set("date_from", startDate);
-        if (endDate) params.set("date_to", endDate);
 
         const apiBaseUrl =
           process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
@@ -896,183 +899,209 @@ export default function ShiftsPage() {
             background: #f7fbff !important;
             box-shadow: inset 0 1px 0 rgba(37, 99, 235, 0.04), inset 0 -1px 0 rgba(37, 99, 235, 0.04);
           }
+
+          .shifts-table-scroll {
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+          }
+
+          .shifts-table-scroll::-webkit-scrollbar {
+            width: 0;
+            height: 0;
+            display: none;
+          }
+
+          .shifts-scroll-hint {
+            animation: shiftsScrollHintFade 4.2s ease 1.2s forwards;
+          }
+
+          @keyframes shiftsScrollHintFade {
+            0%, 42% {
+              opacity: 1;
+              transform: translateY(0);
+            }
+
+            100% {
+              opacity: 0;
+              transform: translateY(8px);
+            }
+          }
         `,
       }}
     />
-    <main style={styles.main}>
-      {/* ── STAT CARDS ─────────────────────────────────── */}
+    <main data-graphic-language="shadcn-ops" style={styles.main}>
+      <section style={styles.pageShell}>
+      <header style={styles.pageHeader}>
+        <div style={styles.pageTitleGroup}>
+          <h1 style={styles.pageTitle}>Vardiya Yönetimi</h1>
+          <p style={styles.pageDescription}>
+            Filtreye uyan vardiya kayıtlarını inceleyin, toplu işlemleri yürütün ve yeni atama ekleyin.
+          </p>
+        </div>
+        <div style={styles.pageActions}>
+          <button type="button" className="shift-bulk-action" style={styles.headerSecondaryButton} onClick={handleExcelExport}>
+            <Download size={16} />
+            Excel çıktısı
+          </button>
+          <button type="button" className="shift-bulk-action" style={styles.headerPrimaryButton} onClick={openCreateModal}>
+            <Plus size={16} />
+            Yeni vardiya
+          </button>
+        </div>
+      </header>
+
       <section style={styles.statsRow}>
         <div style={{ ...styles.statCard, ...styles.statCardBlue }}>
-          <span style={{ ...styles.statIconBox, ...styles.statIconBlue }}>
-            <ClipboardList size={22} />
-          </span>
           <span style={{ ...styles.statMiniBadge, ...styles.statMiniBadgeBlue }}>
             <TrendingUp size={14} />
           </span>
-          <div style={styles.statContent}>
-            <p style={styles.statLabel}>Toplam Kayıt</p>
-            <p style={styles.statValue}>{counts.total}</p>
-            <p style={styles.statDesc}>Filtreye uyan vardiya satırı</p>
+          <div style={styles.statCardBody}>
+            <span style={{ ...styles.statIconBox, ...styles.statIconBlue }}>
+              <ClipboardList size={22} />
+            </span>
+            <div style={styles.statContent}>
+              <p style={styles.statLabel}>Toplam Vardiya</p>
+              <p style={styles.statValue}>{counts.total}</p>
+              <p style={styles.statDesc}>Filtreye uyan satır</p>
+            </div>
+          </div>
+          <div style={{ ...styles.statBar, ...styles.statBarBlue }}>
+            <span style={{ ...styles.statBarFill, background: "#4c5bf6", width: "100%" }} />
           </div>
         </div>
         <div style={{ ...styles.statCard, ...styles.statCardGreen }}>
-          <span style={{ ...styles.statIconBox, ...styles.statIconGreen }}>
-            <BriefcaseBusiness size={22} />
-          </span>
           <span style={{ ...styles.statMiniBadge, ...styles.statMiniBadgeGreen }}>
             <Check size={14} />
           </span>
-          <div style={styles.statContent}>
-            <p style={styles.statLabel}>Seçili Birim</p>
-            <p style={styles.statValue}>{selectedDeptName}</p>
-            <p style={styles.statDesc}>Birim kapsamı</p>
+          <div style={styles.statCardBody}>
+            <span style={{ ...styles.statIconBox, ...styles.statIconGreen }}>
+              <BriefcaseBusiness size={22} />
+            </span>
+            <div style={styles.statContent}>
+              <p style={styles.statLabel}>Seçili Birim</p>
+              <p style={styles.statValue}>{selectedDeptName}</p>
+              <p style={styles.statDesc}>Birim kapsamı</p>
+            </div>
+          </div>
+          <div style={{ ...styles.statBar, ...styles.statBarGreen }}>
+            <span style={{ ...styles.statBarFill, background: "#10b981", width: departmentFilter ? "72%" : "100%" }} />
           </div>
         </div>
         <div style={{ ...styles.statCard, ...styles.statCardAmber }}>
-          <span style={{ ...styles.statIconBox, ...styles.statIconAmber }}>
-            <Filter size={22} />
-          </span>
           <span style={{ ...styles.statMiniBadge, ...styles.statMiniBadgeAmber }}>
             <MoreHorizontal size={14} />
           </span>
-          <div style={styles.statContent}>
-            <p style={styles.statLabel}>Durum</p>
-            <p style={styles.statValue}>
-              {statusFilter ? statusLabelTr[statusFilter] || statusFilter : "Tümü"}
-            </p>
-            <p style={styles.statDesc}>Aktif filtre durumu</p>
+          <div style={styles.statCardBody}>
+            <span style={{ ...styles.statIconBox, ...styles.statIconAmber }}>
+              <Filter size={22} />
+            </span>
+            <div style={styles.statContent}>
+              <p style={styles.statLabel}>Durum</p>
+              <p style={styles.statValue}>
+                {statusFilter ? statusLabelTr[statusFilter] || statusFilter : "Tümü"}
+              </p>
+              <p style={styles.statDesc}>Aktif filtre durumu</p>
+            </div>
+          </div>
+          <div style={{ ...styles.statBar, ...styles.statBarAmber }}>
+            <span style={{ ...styles.statBarFill, background: "#f59e0b", width: statusFilter ? "72%" : "100%" }} />
           </div>
         </div>
         <div style={{ ...styles.statCard, ...styles.statCardPurple }}>
-          <span style={{ ...styles.statIconBox, ...styles.statIconPurple }}>
-            <CalendarDays size={22} />
-          </span>
           <span style={{ ...styles.statMiniBadge, ...styles.statMiniBadgePurple }}>
             <CalendarDays size={14} />
           </span>
-          <div style={styles.statContent}>
-            <p style={styles.statLabel}>Tarih Aralığı</p>
-            <p style={styles.statValue}>
-              {startDate || endDate ? `${startDate || "..."} / ${endDate || "..."}` : "Serbest"}
-            </p>
-            <p style={styles.statDesc}>Başlangıç / Bitiş filtresi</p>
-          </div>
-        </div>
-      </section>
-
-      {/* ── FILTER AREA ────────────────────────────────── */}
-      <section style={styles.card}>
-        <div style={styles.filterPanel}>
-          <div style={styles.filterPanelMain}>
-            <h2 style={styles.sectionTitle}>Filtreleme Alanı</h2>
-            <div style={styles.filterGrid}>
-              <label style={styles.filterLabel}>
-                <span style={styles.filterLabelText}>Birim</span>
-                <FilterDropdown
-                  value={departmentFilter}
-                  onChange={setDepartmentFilter}
-                  options={[
-                    { value: "", label: "Tümü" },
-                    ...departments.map((department) => ({
-                      value: String(department.id),
-                      label: department.name,
-                    })),
-                  ]}
-                />
-              </label>
-              <label style={styles.filterLabel}>
-                <span style={styles.filterLabelText}>Durum</span>
-                <FilterDropdown
-                  value={statusFilter}
-                  onChange={(nextValue) => setStatusFilter(nextValue as typeof statusFilter)}
-                  options={[
-                    { value: "", label: "Tümü" },
-                    { value: "planned", label: "Taslak" },
-                    { value: "approved", label: "Onaylı" },
-                    { value: "cancelled", label: "İptal" },
-                  ]}
-                />
-              </label>
-              <label style={styles.filterLabel}>
-                <span style={styles.filterLabelText}>Başlangıç Tarihi</span>
-                <input
-                  className="shift-filter-control"
-                  type="date"
-                  style={styles.filterInput}
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                />
-              </label>
-              <label style={styles.filterLabel}>
-                <span style={styles.filterLabelText}>Bitiş Tarihi</span>
-                <input
-                  className="shift-filter-control"
-                  type="date"
-                  style={styles.filterInput}
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                />
-              </label>
-              <div style={{ display: "flex", alignItems: "flex-end" }}>
-                <button
-                  type="button"
-                  className="shift-filter-button"
-                  onClick={() => void load()}
-                  style={styles.filterButton}
-                >
-                  Filtrele
-                </button>
-              </div>
+          <div style={styles.statCardBody}>
+            <span style={{ ...styles.statIconBox, ...styles.statIconPurple }}>
+              <CalendarDays size={22} />
+            </span>
+            <div style={styles.statContent}>
+              <p style={styles.statLabel}>Planlanan</p>
+              <p style={styles.statValue}>
+                {counts.planned}
+              </p>
+              <p style={styles.statDesc}>Taslak vardiya</p>
             </div>
           </div>
-          <aside style={styles.bulkPanel}>
-            <div style={styles.bulkHeader}>
-              <h2 style={styles.bulkTitle}>Toplu İşlemler</h2>
-              <span style={styles.filterNote}>Geçerli filtreler korunur.</span>
-            </div>
-            <div style={styles.bulkRow}>
-              <button
-                type="button"
-                className="shift-bulk-action"
-                onClick={() => void performBulk("approve")}
-                disabled={savingBulk !== null}
-                style={styles.bulkApprove}
-              >
-                ✓ Taslakları Onayla
-              </button>
-              <button
-                type="button"
-                className="shift-bulk-action"
-                onClick={() => void performBulk("delete")}
-                disabled={savingBulk !== null}
-                style={styles.bulkDelete}
-              >
-                ✗ Temizle
-              </button>
-              <button type="button" className="shift-bulk-action" style={styles.bulkExcel} onClick={handleExcelExport}>
-                ↓ Excel Çıktısı
-              </button>
-              <button type="button" className="shift-bulk-action" style={styles.bulkNew} onClick={openCreateModal}>
-                + Yeni Vardiya
-              </button>
-            </div>
-          </aside>
+          <div style={{ ...styles.statBar, ...styles.statBarPurple }}>
+            <span style={{ ...styles.statBarFill, background: "#6366f1", width: counts.total ? `${Math.max(8, Math.round((counts.planned / counts.total) * 100))}%` : "8%" }} />
+          </div>
         </div>
       </section>
 
       {error && (
-        <p style={{ color: "#dc2626", fontSize: 13, margin: "8px 0" }}>{error}</p>
+        <p style={styles.errorPanel}>{error}</p>
       )}
 
-      {/* ── TABLE ───────────────────────────────────────── */}
       <section style={styles.tableSection}>
+        <div style={styles.tableHeader}>
+          <div style={styles.tableTitleRow}>
+            <h2 style={styles.tableTitle}>Vardiya Tablosu</h2>
+          </div>
+          <div style={styles.tableHeaderControls}>
+            <FilterDropdown
+              value={departmentFilter}
+              ariaLabel="Birim filtresi"
+              width={154}
+              onChange={setDepartmentFilter}
+              options={[
+                { value: "", label: "Tümü" },
+                ...departments.map((department) => ({
+                  value: String(department.id),
+                  label: department.name,
+                })),
+              ]}
+            />
+            <FilterDropdown
+              value={statusFilter}
+              ariaLabel="Durum filtresi"
+              width={132}
+              onChange={(nextValue) => setStatusFilter(nextValue as typeof statusFilter)}
+              options={[
+                { value: "", label: "Tümü" },
+                { value: "planned", label: "Taslak" },
+                { value: "approved", label: "Onaylı" },
+                { value: "cancelled", label: "İptal" },
+              ]}
+            />
+            <button
+              type="button"
+              className="shift-bulk-action"
+              onClick={() => void performBulk("approve")}
+              disabled={savingBulk !== null}
+              style={styles.bulkApprove}
+            >
+              <Check size={15} />
+              Taslakları onayla
+            </button>
+            <button
+              type="button"
+              className="shift-bulk-action"
+              onClick={() => void performBulk("delete")}
+              disabled={savingBulk !== null}
+              style={styles.bulkDelete}
+            >
+              <Trash2 size={15} />
+              Temizle
+            </button>
+            <button
+              type="button"
+              className="shift-filter-button"
+              onClick={() => void load()}
+              style={styles.refreshButton}
+              aria-label="Vardiyaları yenile"
+            >
+              <RefreshCw size={15} />
+            </button>
+          </div>
+        </div>
         {loading && (
-          <p style={{ padding: 20, color: "#64748b" }}>Yükleniyor...</p>
+          <p style={styles.stateText}>Yükleniyor...</p>
         )}
 
         {!loading && (
           <>
-            <div style={styles.tableWrap}>
+            <div className="shifts-table-scroll" style={styles.tableWrap} onScroll={() => setShowScrollHint(false)}>
               <table style={styles.table}>
               <thead>
                 <tr>
@@ -1118,19 +1147,20 @@ export default function ShiftsPage() {
                         }}
                       >
                         <td style={styles.td}>
-                          <div>
-                            <p style={{ margin: 0, fontWeight: 600, color: "#1e293b", fontSize: 13 }}>
+                          <div style={styles.dateCell}>
+                            <p style={styles.cellStrong}>
                               {formatDateTr(row.assignmentDate)}
                             </p>
-                            <p style={{ margin: "2px 0 0", fontSize: 11, color: "#94a3b8" }}>
+                            <p style={styles.cellMuted}>
                               Plan günü
                             </p>
                           </div>
                         </td>
                         <td style={styles.td}>
-                          <span style={{ fontWeight: 600, color: "#1e293b" }}>
-                            {row.staffProfileName}
-                          </span>
+                          <div style={styles.staffCell}>
+                            <span style={styles.staffAvatar}>{row.staffProfileName.slice(0, 2).toLocaleUpperCase("tr-TR")}</span>
+                            <span style={styles.staffName}>{row.staffProfileName}</span>
+                          </div>
                         </td>
                         <td style={styles.td}>{row.departmentName}</td>
                         <td style={styles.td}>
@@ -1150,25 +1180,25 @@ export default function ShiftsPage() {
                           </span>
                         </td>
                         <td style={styles.td}>
-                          <div>
-                            <p style={{ margin: 0, fontSize: 13, color: "#1e293b" }}>
+                          <div style={styles.dateCell}>
+                            <p style={styles.cellStrong}>
                               {row.startTime
                                 ? `${formatDateTr(row.assignmentDate).split(" ").slice(0,3).join(" ")} / ${row.startTime}`
                                 : `${formatDateTr(row.assignmentDate)} / 08:00`}
                             </p>
-                            <p style={{ margin: "2px 0 0", fontSize: 11, color: "#94a3b8" }}>
+                            <p style={styles.cellMuted}>
                               Başlangıç zamanı
                             </p>
                           </div>
                         </td>
                         <td style={styles.td}>
-                          <div>
-                            <p style={{ margin: 0, fontSize: 13, color: "#1e293b" }}>
+                          <div style={styles.dateCell}>
+                            <p style={styles.cellStrong}>
                               {row.endTime
                                 ? `${formatDateTr(row.assignmentDate).split(" ").slice(0,3).join(" ")} / ${row.endTime}`
                                 : `${formatDateTr(row.assignmentDate)} / 08:00`}
                             </p>
-                            <p style={{ margin: "2px 0 0", fontSize: 11, color: "#94a3b8" }}>
+                            <p style={styles.cellMuted}>
                               Bitiş zamanı
                             </p>
                           </div>
@@ -1223,12 +1253,24 @@ export default function ShiftsPage() {
                 )}
               </tbody>
               </table>
+              {showScrollHint ? (
+                <div
+                  className="shifts-scroll-hint"
+                  style={styles.scrollHint}
+                  aria-label="Liste kaydırılabilir"
+                  role="img"
+                  onAnimationEnd={() => setShowScrollHint(false)}
+                >
+                  <ChevronDown size={16} aria-hidden="true" />
+                </div>
+              ) : null}
             </div>
             <footer style={styles.tableFooter}>
               <span>Toplam {rows.length} vardiya</span>
             </footer>
           </>
         )}
+      </section>
       </section>
 
       {showCreateModal && (
@@ -1531,57 +1573,137 @@ export default function ShiftsPage() {
 
 const styles: Record<string, React.CSSProperties> = {
   main: {
-    padding: "28px 32px",
-    fontFamily: "'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    padding: "24px 28px 18px",
+    fontFamily: "var(--font-body), Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
     display: "flex",
     flexDirection: "column",
     height: "100%",
     minHeight: 0,
     overflow: "hidden",
     boxSizing: "border-box",
-    background: "#f1f5f9",
+    background: "transparent",
+  },
+  pageShell: {
+    height: "100%",
+    minHeight: 0,
+    width: "100%",
+    maxWidth: 1480,
+    margin: "0 auto",
+    display: "flex",
+    flexDirection: "column",
+  },
+  pageHeader: {
+    marginBottom: 20,
+    display: "flex",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 18,
+    flexShrink: 0,
+  },
+  pageTitleGroup: {
+    minWidth: 0,
+  },
+  pageTitle: {
+    margin: 0,
+    fontFamily: "var(--font-heading), Manrope, Inter, sans-serif",
+    fontSize: 26,
+    fontWeight: 800,
+    lineHeight: 1.08,
+    letterSpacing: 0,
+    color: "#0f172a",
+  },
+  pageDescription: {
+    margin: "7px 0 0",
+    maxWidth: 720,
+    color: "#64748b",
+    fontSize: 15,
+    lineHeight: 1.55,
+    fontWeight: 650,
+  },
+  pageActions: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 10,
+    flexWrap: "wrap",
+  },
+  headerSecondaryButton: {
+    height: 44,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 12,
+    border: "1px solid #dbe6f5",
+    background: "#ffffff",
+    color: "#243754",
+    padding: "0 16px",
+    fontSize: 13,
+    fontWeight: 800,
+    cursor: "pointer",
+    boxShadow: "0 8px 20px rgba(15, 23, 42, 0.05)",
+    whiteSpace: "nowrap" as const,
+  },
+  headerPrimaryButton: {
+    height: 44,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 12,
+    border: "1px solid #3946f3",
+    background: "linear-gradient(135deg, #4c5bf6 0%, #3946f3 100%)",
+    color: "#ffffff",
+    padding: "0 18px",
+    fontSize: 13,
+    fontWeight: 800,
+    cursor: "pointer",
+    boxShadow: "0 12px 26px rgba(57, 70, 243, 0.22)",
+    whiteSpace: "nowrap" as const,
   },
 
   /* ── stats row ── */
   statsRow: {
     display: "grid",
     gridTemplateColumns: "repeat(4, 1fr)",
-    gap: 18,
-    marginBottom: 17,
+    gap: 12,
+    marginBottom: 12,
+    flexShrink: 0,
   },
   statCard: {
     position: "relative",
-    minHeight: 94,
-    display: "grid",
-    gridTemplateColumns: "64px minmax(0, 1fr)",
-    alignItems: "center",
-    columnGap: 14,
+    display: "flex",
+    flexDirection: "column",
     overflow: "hidden",
-    background: "linear-gradient(145deg, rgba(255,255,255,0.98) 0%, rgba(248,251,255,0.94) 100%)",
-    borderRadius: 18,
-    padding: "16px 18px",
+    background: "#ffffff",
+    borderRadius: 12,
+    padding: 0,
     border: "1px solid rgba(226, 232, 240, 0.95)",
-    boxShadow: "0 12px 30px rgba(15, 23, 42, 0.07)",
+    boxShadow: "0 1px 3px rgba(15, 23, 42, 0.05)",
   },
   statCardBlue: {
-    borderBottom: "1px solid #4f73ff",
   },
   statCardGreen: {
-    borderBottom: "1px solid #34c77b",
   },
   statCardAmber: {
-    borderBottom: "1px solid #f6b83f",
   },
   statCardPurple: {
-    borderBottom: "1px solid #a855f7",
+  },
+  statCardBody: {
+    minHeight: 86,
+    display: "grid",
+    gridTemplateColumns: "44px minmax(0, 1fr)",
+    alignItems: "center",
+    columnGap: 13,
+    padding: "12px 16px",
   },
   statIconBox: {
-    width: 46,
-    height: 46,
+    width: 44,
+    height: 44,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 15,
+    borderRadius: 10,
     justifySelf: "start",
   },
   statIconBlue: {
@@ -1602,10 +1724,10 @@ const styles: Record<string, React.CSSProperties> = {
   },
   statMiniBadge: {
     position: "absolute",
-    top: 16,
-    right: 16,
-    width: 30,
-    height: 30,
+    top: 14,
+    right: 14,
+    width: 28,
+    height: 28,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
@@ -1631,22 +1753,22 @@ const styles: Record<string, React.CSSProperties> = {
     minWidth: 0,
   },
   statLabel: {
-    fontSize: 10,
-    fontWeight: 700,
+    fontSize: 12,
+    fontWeight: 800,
     color: "#72809b",
-    margin: "0 0 6px 0",
-    textTransform: "uppercase" as const,
-    letterSpacing: "0.08em",
+    margin: "0 0 5px 0",
+    letterSpacing: 0,
   },
   statValue: {
     maxWidth: "100%",
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap" as const,
-    fontSize: 20,
-    fontWeight: 700,
-    color: "#172033",
-    margin: "0 0 6px 0",
+    fontFamily: "var(--font-data), 'JetBrains Mono', Consolas, monospace",
+    fontSize: 22,
+    fontWeight: 800,
+    color: "#0f172a",
+    margin: "0 0 5px 0",
     lineHeight: 1.05,
   },
   statDesc: {
@@ -1656,26 +1778,53 @@ const styles: Record<string, React.CSSProperties> = {
     margin: 0,
     lineHeight: 1.4,
   },
+  statBar: {
+    width: "calc(100% - 32px)",
+    height: 1,
+    margin: "auto 16px 0",
+    overflow: "hidden",
+    borderRadius: 999,
+    background: "#e8eef8",
+  },
+  statBarBlue: {
+    background: "#e0e7ff",
+  },
+  statBarGreen: {
+    background: "#d1fae5",
+  },
+  statBarAmber: {
+    background: "#fef3c7",
+  },
+  statBarPurple: {
+    background: "#e0e7ff",
+  },
+  statBarFill: {
+    display: "block",
+    height: "100%",
+    borderRadius: "inherit",
+  },
 
   /* ── card ── */
   card: {
-    background: "#ffffff",
-    borderRadius: 16,
-    padding: "20px 24px",
-    border: "1px solid #e2e8f0",
-    boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
-    marginBottom: 20,
+    background: "rgba(255,255,255,0.92)",
+    borderRadius: 14,
+    padding: "16px",
+    border: "1px solid rgba(218,226,244,0.92)",
+    boxShadow: "0 12px 28px rgba(15, 23, 42, 0.06)",
+    backdropFilter: "blur(12px)",
+    marginBottom: 12,
+    flexShrink: 0,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: 700,
-    color: "#1e293b",
-    margin: "0 0 14px 0",
+    fontSize: 15,
+    fontWeight: 800,
+    color: "#0f172a",
+    margin: "0 0 12px 0",
   },
 
   filterPanel: {
     display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) minmax(500px, 540px)",
+    gridTemplateColumns: "minmax(0, 1fr) minmax(300px, 360px)",
     gap: 16,
     alignItems: "stretch",
   },
@@ -1686,7 +1835,7 @@ const styles: Record<string, React.CSSProperties> = {
   /* ── filter grid ── */
   filterGrid: {
     display: "grid",
-    gridTemplateColumns: "minmax(118px, 156px) minmax(118px, 156px) minmax(130px, 168px) minmax(130px, 168px) auto",
+    gridTemplateColumns: "minmax(132px, 170px) minmax(118px, 156px) minmax(130px, 168px) minmax(130px, 168px) auto auto",
     gap: 12,
     alignItems: "end",
   },
@@ -1703,8 +1852,8 @@ const styles: Record<string, React.CSSProperties> = {
     color: "#475569",
   },
   filterInput: {
-    height: 38,
-    borderRadius: 12,
+    height: 40,
+    borderRadius: 10,
     border: "1px solid #dbe6f5",
     padding: "0 12px",
     fontSize: 12,
@@ -1714,21 +1863,23 @@ const styles: Record<string, React.CSSProperties> = {
     fontFamily: "inherit",
     outline: "none",
     width: "100%",
-    boxShadow: "0 6px 16px rgba(15, 23, 42, 0.04)",
+    boxShadow: "none",
     cursor: "pointer",
   },
   filterDropdown: {
     position: "relative",
-    width: "100%",
+    width: 150,
+    minWidth: 132,
+    flex: "0 0 auto",
   },
   filterDropdownButton: {
-    height: 38,
+    height: 40,
     width: "100%",
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
-    borderRadius: 12,
+    borderRadius: 10,
     border: "1px solid #dbe6f5",
     padding: "0 8px 0 12px",
     fontSize: 12,
@@ -1737,7 +1888,7 @@ const styles: Record<string, React.CSSProperties> = {
     background: "linear-gradient(135deg, #ffffff 0%, #f8fbff 100%)",
     fontFamily: "inherit",
     outline: "none",
-    boxShadow: "0 6px 16px rgba(15, 23, 42, 0.04)",
+    boxShadow: "none",
     cursor: "pointer",
   },
   filterDropdownValue: {
@@ -1797,17 +1948,34 @@ const styles: Record<string, React.CSSProperties> = {
     boxShadow: "inset 0.5px 0 0 #2563eb",
   },
   filterButton: {
-    height: 38,
-    padding: "0 20px",
-    fontSize: 12,
-    fontWeight: 700,
+    height: 40,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    padding: "0 18px",
+    fontSize: 13,
+    fontWeight: 800,
     color: "#ffffff",
-    background: "linear-gradient(135deg, #4A6CF7 0%, #3B5BDB 100%)",
+    background: "linear-gradient(135deg, #4c5bf6 0%, #3946f3 100%)",
     border: "none",
-    borderRadius: 12,
+    borderRadius: 10,
     cursor: "pointer",
-    boxShadow: "0 4px 14px rgba(74,108,247,0.35)",
+    boxShadow: "0 10px 22px rgba(57, 70, 243, 0.18)",
     whiteSpace: "nowrap" as const,
+  },
+  refreshButton: {
+    width: 40,
+    height: 40,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    color: "#475569",
+    background: "#ffffff",
+    border: "1px solid #dbe6f5",
+    borderRadius: 10,
+    cursor: "pointer",
+    boxShadow: "none",
   },
 
   /* ── bulk ── */
@@ -1827,9 +1995,9 @@ const styles: Record<string, React.CSSProperties> = {
     marginBottom: 12,
   },
   bulkTitle: {
-    fontSize: 16,
-    fontWeight: 700,
-    color: "#1e293b",
+    fontSize: 15,
+    fontWeight: 800,
+    color: "#0f172a",
     margin: 0,
   },
   filterNote: {
@@ -1839,7 +2007,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   bulkRow: {
     display: "flex",
-    flexWrap: "nowrap" as const,
+    flexWrap: "wrap" as const,
     gap: 8,
     alignItems: "center",
     overflow: "visible",
@@ -1849,14 +2017,14 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    minHeight: 36,
-    padding: "0 10px",
+    minHeight: 38,
+    padding: "0 12px",
     fontSize: 12,
-    fontWeight: 700,
+    fontWeight: 800,
     color: "#ffffff",
     background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
     border: "none",
-    borderRadius: 12,
+    borderRadius: 10,
     cursor: "pointer",
     boxShadow: "0 8px 18px rgba(5, 150, 105, 0.20)",
     whiteSpace: "nowrap" as const,
@@ -1866,14 +2034,14 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    minHeight: 36,
-    padding: "0 10px",
+    minHeight: 38,
+    padding: "0 12px",
     fontSize: 12,
-    fontWeight: 700,
+    fontWeight: 800,
     color: "#ffffff",
     background: "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)",
     border: "none",
-    borderRadius: 12,
+    borderRadius: 10,
     cursor: "pointer",
     boxShadow: "0 8px 18px rgba(220, 38, 38, 0.18)",
     whiteSpace: "nowrap" as const,
@@ -1915,20 +2083,81 @@ const styles: Record<string, React.CSSProperties> = {
 
   /* ── table ── */
   tableSection: {
-    background: "#ffffff",
-    borderRadius: 16,
-    border: "1px solid #e2e8f0",
-    boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+    background: "rgba(255,255,255,0.95)",
+    borderRadius: 18,
+    border: "1px solid rgba(218,226,244,0.96)",
+    boxShadow: "0 18px 42px rgba(23,37,84,0.08)",
     overflow: "hidden",
     flex: 1,
     minHeight: 0,
     display: "flex",
     flexDirection: "column",
   },
+  tableHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 14,
+    padding: "12px 20px",
+    borderBottom: "1px solid #e7edf7",
+    flexShrink: 0,
+    flexWrap: "nowrap",
+  },
+  tableTitleRow: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 8,
+    flex: "0 0 auto",
+  },
+  tableTitle: {
+    margin: 0,
+    color: "#111b38",
+    fontSize: 19,
+    lineHeight: 1.2,
+    fontWeight: 750,
+    letterSpacing: 0,
+  },
+  tableHeaderControls: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 8,
+    flex: "1 1 auto",
+    minWidth: 0,
+    flexWrap: "nowrap",
+    overflowX: "auto" as const,
+    paddingLeft: 12,
+    scrollbarWidth: "none",
+  },
+  stateText: {
+    padding: 24,
+    margin: 0,
+    color: "#64748b",
+    fontSize: 13,
+    fontWeight: 650,
+  },
   tableWrap: {
+    position: "relative",
     flex: 1,
     minHeight: 0,
     overflow: "auto" as const,
+  },
+  scrollHint: {
+    position: "sticky",
+    bottom: 12,
+    left: "50%",
+    zIndex: 4,
+    width: 36,
+    height: 36,
+    margin: "0 auto",
+    display: "grid",
+    placeItems: "center",
+    borderRadius: 999,
+    border: "1px solid #dbe6f5",
+    background: "rgba(255,255,255,0.96)",
+    color: "#64748b",
+    boxShadow: "0 10px 24px rgba(15,23,42,0.10)",
+    pointerEvents: "none",
   },
   tableFooter: {
     position: "sticky" as const,
@@ -1939,11 +2168,11 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: "flex-start",
     gap: 12,
     padding: "11px 16px",
-    borderTop: "1px solid #e2e8f0",
+    borderTop: "1px solid #e7edf7",
     background: "rgba(255,255,255,0.96)",
     backdropFilter: "blur(10px)",
     fontSize: 12,
-    fontWeight: 700,
+    fontWeight: 800,
     color: "#64748b",
   },
   tableFooterCount: {
@@ -1959,30 +2188,81 @@ const styles: Record<string, React.CSSProperties> = {
   },
   table: {
     width: "100%",
-    borderCollapse: "collapse" as const,
+    borderCollapse: "separate" as const,
+    borderSpacing: 0,
   },
   th: {
     position: "sticky" as const,
     top: 0,
     zIndex: 3,
-    padding: "12px 16px",
+    padding: "9px 18px",
     fontSize: 12,
-    fontWeight: 700,
-    color: "#64748b",
-    textAlign: "left" as const,
-    borderBottom: "1px solid #e2e8f0",
-    background: "#f8fafc",
+    fontWeight: 800,
+    color: "#667391",
+    textAlign: "center" as const,
+    borderBottom: "1px solid #e7edf7",
+    background: "linear-gradient(180deg, #fbfdff 0%, #f7faff 100%)",
     whiteSpace: "nowrap" as const,
   },
   td: {
-    padding: "14px 16px",
+    padding: "13px 18px",
     fontSize: 13,
-    color: "#334155",
-    borderBottom: "1px solid #f1f5f9",
+    color: "#263754",
+    fontWeight: 650,
+    borderBottom: "1px solid #edf2f8",
     verticalAlign: "middle" as const,
+    textAlign: "center" as const,
+    background: "#ffffff",
   },
   tableRow: {
     transition: "background 0.15s ease, box-shadow 0.15s ease",
+  },
+  dateCell: {
+    display: "grid",
+    gap: 3,
+    justifyItems: "center",
+    textAlign: "center" as const,
+  },
+  cellStrong: {
+    margin: 0,
+    color: "#1e293b",
+    fontSize: 13,
+    fontWeight: 750,
+  },
+  cellMuted: {
+    margin: 0,
+    color: "#94a3b8",
+    fontSize: 11,
+    fontWeight: 650,
+  },
+  staffCell: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    minWidth: 0,
+  },
+  staffAvatar: {
+    width: 32,
+    height: 32,
+    display: "grid",
+    placeItems: "center",
+    flexShrink: 0,
+    borderRadius: 999,
+    background: "#eef2ff",
+    color: "#3946f3",
+    fontFamily: "var(--font-data), 'JetBrains Mono', Consolas, monospace",
+    fontSize: 11,
+    fontWeight: 900,
+  },
+  staffName: {
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap" as const,
+    color: "#0f172a",
+    fontSize: 13,
+    fontWeight: 800,
   },
   rowActionGroup: {
     display: "inline-flex",
@@ -1990,7 +2270,7 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: "center",
     gap: 7,
     padding: 3,
-    borderRadius: 12,
+    borderRadius: 10,
     background: "#f8fafc",
     border: "1px solid #eef2f7",
   },
@@ -2003,7 +2283,7 @@ const styles: Record<string, React.CSSProperties> = {
     color: "#2563eb",
     background: "#ffffff",
     border: "1px solid #dbe6f5",
-    borderRadius: 10,
+    borderRadius: 8,
     cursor: "pointer",
     boxShadow: "0 5px 12px rgba(15, 23, 42, 0.04)",
   },
@@ -2016,9 +2296,20 @@ const styles: Record<string, React.CSSProperties> = {
     color: "#DC2626",
     background: "#ffffff",
     border: "1px solid #fee2e2",
-    borderRadius: 10,
+    borderRadius: 8,
     cursor: "pointer",
     boxShadow: "0 5px 12px rgba(15, 23, 42, 0.04)",
+  },
+  errorPanel: {
+    margin: "0 0 12px",
+    borderRadius: 10,
+    border: "1px solid #fecaca",
+    background: "#fff1f2",
+    color: "#b91c1c",
+    padding: "10px 12px",
+    fontSize: 13,
+    fontWeight: 750,
+    flexShrink: 0,
   },
   deleteBtnConfirm: {
     color: "#ffffff",

@@ -506,7 +506,7 @@ function SettingsOptionPanel({
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  page: { height: "100%", minHeight: 0, overflow: "hidden", padding: 16, background: "linear-gradient(135deg,#f8fbff,#f3f7ff)", color: "#101a36", display: "flex", flexDirection: "column", boxSizing: "border-box" },
+  page: { height: "100%", minHeight: 0, overflow: "hidden", padding: 0, background: "transparent", color: "#101a36", display: "flex", flexDirection: "column", boxSizing: "border-box" },
   header: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 },
   title: { margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: "-0.035em" },
   subtitle: { margin: "8px 0 0", color: "#5f6d88", fontSize: 14, fontWeight: 600 },

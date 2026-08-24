@@ -6,14 +6,9 @@ import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   BadgeCheck,
-  BriefcaseBusiness,
-  CalendarClock,
   Cake,
-  Heart,
   Mail,
-  MoonStar,
   Phone,
-  ShieldCheck,
 } from "lucide-react";
 import { apiClient } from "@/lib/api";
 import StaffPreferenceCalendar, {
@@ -175,16 +170,6 @@ export default function StaffDetailPage() {
     [preferences, selectedDate]
   );
 
-  const workingModelLabel = useMemo(() => {
-    if (profileForm.isNewMother && profileForm.gender === "female") {
-      return "08:00-12:00 yeni anne modeli";
-    }
-    if (profileForm.cannotTakeNightShifts) {
-      return "Nöbet dışı";
-    }
-    return "Standart";
-  }, [profileForm]);
-
   const saveProfileSettings = useCallback(async () => {
     if (!staff) {
       return;
@@ -332,7 +317,7 @@ export default function StaffDetailPage() {
   }
 
   return (
-    <main className="h-full overflow-hidden bg-[radial-gradient(circle_at_top,#eff5ff,transparent_42%),linear-gradient(180deg,#f8fbff_0%,#f1f5f9_100%)] px-7 py-6">
+    <main className="h-full min-h-0 px-7 py-6">
       <div className="flex h-full min-h-0 w-full flex-col gap-4">
         {error ? (
           <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-600">
@@ -340,8 +325,7 @@ export default function StaffDetailPage() {
           </div>
         ) : null}
 
-        <section className="min-h-0 flex-1 rounded-[32px] border border-slate-200 bg-white/95 p-4 shadow-[0_30px_90px_-54px_rgba(37,99,235,0.35)]">
-          <div className="grid h-full min-h-0 gap-3 xl:grid-cols-[272px_minmax(0,1fr)_137px] xl:items-stretch">
+        <div className="staff-detail-content-grid grid min-h-0 flex-1 gap-3 xl:grid-cols-[272px_minmax(0,1fr)] xl:items-stretch">
           <aside className="flex h-full min-h-0 flex-col overflow-auto rounded-[24px] bg-transparent p-0">
             <div className="rounded-[24px] bg-[linear-gradient(180deg,#eef4ff_0%,#ffffff_100%)] px-4 pb-5 pt-5 text-center">
               <div className="mx-auto h-24 w-24 overflow-hidden rounded-full border-4 border-white bg-slate-100 shadow-[0_18px_38px_-22px_rgba(37,99,235,0.38)]">
@@ -420,16 +404,8 @@ export default function StaffDetailPage() {
                 E-posta: <span className="break-all font-bold text-slate-900">{staff.email || "Belirtilmedi"}</span>
               </div>
               <div className="flex items-center gap-2.5 text-[13px] font-semibold text-slate-700">
-                <BriefcaseBusiness className="h-4 w-4 text-blue-600" />
-                Meslek: <span className="font-bold text-slate-900">{staff.profession || "Belirtilmedi"}</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-[13px] font-semibold text-slate-700">
                 <Cake className="h-4 w-4 text-blue-600" />
                 Doğum Tarihi: <span className="font-bold text-slate-900">{formatBirthDate(staff.birthDate)}</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-[13px] font-semibold text-slate-700">
-                <Heart className="h-4 w-4 text-blue-600" />
-                Medeni Hali: <span className="font-bold text-slate-900">{staff.maritalStatus || "Belirtilmedi"}</span>
               </div>
               <div className="flex items-center justify-between gap-2.5 text-[13px] font-semibold text-slate-700">
                 <span className="inline-flex shrink-0 items-center gap-2">
@@ -580,6 +556,7 @@ export default function StaffDetailPage() {
                 setMonthDate((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))
               }
               onToday={() => setMonthDate(new Date())}
+              onMonthChange={(date) => setMonthDate(date)}
               onSelectDate={(date) =>
                 setSelectedDate((current) => (current === date ? null : date))
               }
@@ -587,42 +564,7 @@ export default function StaffDetailPage() {
               onToggleMonthShift={handleToggleMonthShift}
             />
           </div>
-
-          <div className="flex h-full min-h-0 flex-col gap-2.5 rounded-[24px] bg-transparent">
-            <div className="grid grid-cols-1 gap-2.5">
-              <article className="flex min-h-[92px] flex-col items-center justify-center rounded-[20px] border border-slate-200 bg-white/95 px-3 py-3 text-center shadow-[0_24px_60px_-48px_rgba(15,23,42,0.4)]">
-                <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-                  <CalendarClock className="h-4 w-4" />
-                </div>
-                <div className="mt-2 text-[24px] font-black leading-none tracking-[-0.05em] text-slate-900">
-                  {staff.weeklyLimitHours}
-                </div>
-                <p className="mt-1 text-[10px] font-semibold leading-4 text-slate-500">Haftalık limit saat</p>
-              </article>
-
-              <article className="flex min-h-[92px] flex-col items-center justify-center rounded-[20px] border border-slate-200 bg-white/95 px-3 py-3 text-center shadow-[0_24px_60px_-48px_rgba(15,23,42,0.4)]">
-                <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-amber-50 text-amber-500">
-                  <MoonStar className="h-4 w-4" />
-                </div>
-                <div className="mt-2 text-sm font-black tracking-[-0.03em] text-slate-900">
-                  {profileForm.cannotTakeNightShifts || profileForm.isNewMother ? "Kısıtlı" : "Uygun"}
-                </div>
-                <p className="mt-1 text-[10px] font-semibold leading-4 text-slate-500">Gece / Nöbet planlaması</p>
-              </article>
-
-              <article className="flex min-h-[92px] flex-col items-center justify-center rounded-[20px] border border-slate-200 bg-white/95 px-3 py-3 text-center shadow-[0_24px_60px_-48px_rgba(15,23,42,0.4)]">
-                <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-500">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-                <div className="mt-2 text-sm font-black leading-5 tracking-[-0.03em] text-slate-900">
-                  {workingModelLabel}
-                </div>
-                <p className="mt-1 text-[10px] font-semibold leading-4 text-slate-500">Aktif çalışma modeli</p>
-              </article>
-            </div>
-          </div>
-          </div>
-        </section>
+        </div>
       </div>
     </main>
   );

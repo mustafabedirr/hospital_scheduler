@@ -1,5 +1,5 @@
-import SignupWizard from "@/components/forms/signup-wizard";
+import { AuthExperience } from "@/components/auth/auth-experience";
 
 export default function SignupPage() {
-  return <SignupWizard />;
+  return <AuthExperience initialMode="signup" />;
 }

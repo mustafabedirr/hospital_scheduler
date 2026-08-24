@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Lock, User } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 
 const DASHBOARD_LOADING_KEY = "medishift-dashboard-loading";
@@ -13,9 +14,10 @@ const DASHBOARD_LOADING_KEY = "medishift-dashboard-loading";
 type LoginFormProps = {
   onSubmitStart?: () => void;
   onSubmitError?: () => void;
+  onRequestSignup?: () => void;
 };
 
-export function LoginForm({ onSubmitStart, onSubmitError }: LoginFormProps) {
+export function LoginForm({ onSubmitStart, onSubmitError, onRequestSignup }: LoginFormProps) {
   const router = useRouter();
   const { login, loading } = useAuth();
   const [rememberMe, setRememberMe] = useState(true);
@@ -47,27 +49,35 @@ export function LoginForm({ onSubmitStart, onSubmitError }: LoginFormProps) {
   };
 
   return (
-    <form className="space-y-3.5" onSubmit={onSubmit}>
+    <form className="space-y-3" onSubmit={onSubmit} noValidate={false}>
       <div>
-        <label className="mb-2 block text-[15px] font-bold text-[#52627d]">Kullanıcı adı</label>
+        <Label htmlFor="login-identifier" className="mb-1.5 block text-sm font-semibold text-slate-900">
+          E-posta veya kullanıcı adı
+        </Label>
         <div className="relative">
-          <User className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#88a0c6]" />
+          <Mail className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
           <Input
+            id="login-identifier"
+            type="text"
             name="username"
             autoComplete="username"
             required
             value={username}
             onChange={(event) => setUsername(event.target.value)}
-            placeholder="E-posta veya kullanıcı adı"
-            className="h-[58px] rounded-[16px] border-[#dfe6f2] bg-white pl-[52px] pr-4 text-base text-[#27364d] shadow-[0_4px_12px_rgba(34,56,101,0.04)] placeholder:text-[#9ca8bb] focus-visible:ring-[#7ca0ff]/50"
+            placeholder="ornek@hastane.com veya kullaniciadi"
+            className="h-10 rounded-[10px] border-slate-200 bg-white pl-12 pr-4 text-[15px] text-slate-900 shadow-none placeholder:text-slate-400 focus-visible:border-[#4854f5] focus-visible:ring-[#4854f5]/20"
           />
         </div>
       </div>
+
       <div>
-        <label className="mb-2 block text-[15px] font-bold text-[#52627d]">Şifre</label>
+        <Label htmlFor="login-password" className="mb-1.5 block text-sm font-semibold text-slate-900">
+          Şifre
+        </Label>
         <div className="relative">
-          <Lock className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#88a0c6]" />
+          <LockKeyhole className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
           <Input
+            id="login-password"
             type={showPassword ? "text" : "password"}
             name="password"
             autoComplete="current-password"
@@ -75,73 +85,74 @@ export function LoginForm({ onSubmitStart, onSubmitError }: LoginFormProps) {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="Şifrenizi girin"
-            className="h-[58px] rounded-[16px] border-[#dfe6f2] bg-white pl-[52px] pr-12 text-base text-[#27364d] shadow-[0_4px_12px_rgba(34,56,101,0.04)] placeholder:text-[#9ca8bb] focus-visible:ring-[#7ca0ff]/50"
+            className="h-10 rounded-[10px] border-slate-200 bg-white pl-12 pr-12 text-[15px] text-slate-900 shadow-none placeholder:text-slate-400 focus-visible:border-[#4854f5] focus-visible:ring-[#4854f5]/20"
           />
           <button
             type="button"
             onClick={() => setShowPassword((current) => !current)}
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#94a1b6] transition hover:text-[#6f7d96]"
+            className="absolute right-4 top-1/2 -translate-y-1/2 rounded-md text-slate-400 transition hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4854f5]"
             aria-label={showPassword ? "Şifreyi gizle" : "Şifreyi göster"}
           >
-            {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            {showPassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
           </button>
         </div>
       </div>
-      <div className="mb-[18px] mt-3 flex items-center justify-between gap-4 text-sm">
-        <label className="flex items-center gap-2.5 text-[#5c6b84]">
+
+      <div className="flex items-center justify-between gap-4 text-sm">
+        <label className="flex cursor-pointer items-center gap-2.5 text-slate-600">
           <input
             type="checkbox"
             name="remember_me"
             checked={rememberMe}
             onChange={(event) => setRememberMe(event.target.checked)}
-            className="h-[18px] w-[18px] rounded border-slate-300 text-[#3f66ea] focus:ring-[#3f66ea]"
+            className="h-4 w-4 rounded border-slate-300 text-[#4854f5] focus:ring-[#4854f5]"
           />
           <span>Beni hatırla</span>
         </label>
-        <button type="button" className="font-bold text-[#3f66ea] hover:underline">
+        <button type="button" className="font-semibold text-[#3f4cf2] transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4854f5]">
           Şifremi unuttum?
         </button>
       </div>
-      {error ? (
-        <p className="rounded-xl border border-[#f3c9c9] bg-[#fff4f4] px-4 py-3 text-sm text-[#b94a48]">
-          {error}
-        </p>
-      ) : null}
-      <Button
-        className="h-[58px] w-full rounded-[16px] bg-[linear-gradient(180deg,#4a72ef_0%,#3d65e8_100%)] text-[19px] font-bold shadow-[0_14px_30px_rgba(63,102,234,0.24)] hover:brightness-105"
-        type="submit"
-        disabled={loading}
-      >
-        {loading ? "Giriş yapılıyor..." : "Giriş Yap"}
+
+      {error ? <p role="alert" className="rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
+
+      <Button type="submit" disabled={loading} className="h-10 w-full rounded-[10px] bg-[#4854f5] text-base font-semibold text-white shadow-[0_12px_24px_rgba(72,84,245,0.2)] transition hover:bg-[#3c47df] focus-visible:ring-[#4854f5]">
+        {loading ? "Giriş yapılıyor..." : <span className="inline-flex items-center gap-3">Giriş yap <ArrowRight className="h-4 w-4" /></span>}
       </Button>
-      <div className="relative my-1 text-center text-sm text-[#a1aec1]">
-        <span className="absolute left-0 right-0 top-1/2 h-px -translate-y-1/2 bg-[#dfe6f2]" />
-        <span className="relative bg-white px-3 font-semibold tracking-[0.06em]">veya</span>
+
+      <div className="flex items-center gap-3 py-0 text-sm text-slate-500">
+        <span className="h-px flex-1 bg-slate-200" />
+        <span>veya şununla devam et</span>
+        <span className="h-px flex-1 bg-slate-200" />
       </div>
-      <button
-        type="button"
-        className="flex h-[54px] w-full items-center justify-center gap-2.5 rounded-[16px] border border-[#dfe6f2] bg-white text-base font-bold text-[#34445e] transition hover:bg-[#f8faff]"
-      >
-        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[linear-gradient(135deg,#ea4335_0%,#fbbc05_48%,#34a853_100%)] text-xs font-extrabold text-white">
-          G
-        </span>
-        <span>Google ile Giriş Yap</span>
-      </button>
-      <button
-        type="button"
-        className="flex h-[54px] w-full items-center justify-center gap-2.5 rounded-[16px] border border-[#dfe6f2] bg-white text-base font-bold text-[#34445e] transition hover:bg-[#f8faff]"
-      >
-        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[linear-gradient(135deg,#4477f4_0%,#3058d8_100%)] text-xs font-extrabold text-white">
-          S
-        </span>
-        <span>SSO ile Giriş Yap</span>
-      </button>
-      <p className="pt-1 text-center text-[15px] text-[#73829a]">
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button type="button" className="flex h-9 items-center justify-center gap-2 rounded-[10px] border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4854f5]">
+          <GoogleMark />
+          Google ile devam et
+        </button>
+        <button type="button" className="flex h-9 items-center justify-center gap-2 rounded-[10px] border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4854f5]">
+          <MicrosoftMark />
+          Microsoft ile devam et
+        </button>
+      </div>
+
+      <p className="pt-1 text-center text-sm text-slate-500">
         Hesabınız yok mu?{" "}
-        <Link href="/signup" className="font-bold text-[#3f66ea] hover:underline">
-          Kayıt Ol
-        </Link>
+        {onRequestSignup ? (
+          <button type="button" onClick={onRequestSignup} className="font-semibold text-[#3f4cf2] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4854f5]">Ücretsiz başlayın</button>
+        ) : (
+          <Link href="/signup" className="font-semibold text-[#3f4cf2] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4854f5]">Ücretsiz başlayın</Link>
+        )}
       </p>
     </form>
   );
+}
+
+function GoogleMark() {
+  return <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded-full bg-[conic-gradient(from_-45deg,#4285f4_0_25%,#34a853_0_50%,#fbbc05_0_75%,#ea4335_0)] text-[11px] font-extrabold text-white">G</span>;
+}
+
+function MicrosoftMark() {
+  return <span aria-hidden="true" className="grid h-4 w-4 grid-cols-2 gap-[1px]"><i className="bg-[#f25022]" /><i className="bg-[#7fba00]" /><i className="bg-[#00a4ef]" /><i className="bg-[#ffb900]" /></span>;
 }

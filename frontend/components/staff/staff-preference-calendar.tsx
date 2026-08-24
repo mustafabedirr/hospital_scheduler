@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Ban, ChevronLeft, ChevronRight, Clock3, LockOpen, MoonStar } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Ban, ChevronDown, ChevronLeft, ChevronRight, Clock3, LockOpen, MoonStar } from "lucide-react";
 
 export type StaffShiftPreference = {
   id: number;
@@ -34,6 +34,7 @@ type StaffPreferenceCalendarProps = {
   onSelectDate: (date: string | null) => void;
   onToggleShift: (shiftType: StaffShiftType, targetDate?: string) => void;
   onToggleMonthShift: (shiftType: StaffShiftType, targetDates: string[]) => void;
+  onMonthChange?: (date: Date) => void;
 };
 
 type SelectionMenuProps = {
@@ -52,6 +53,20 @@ type CalendarCell = {
 };
 
 const dayLabels = ["PZT", "SAL", "ÇAR", "PER", "CUM", "CMT", "PAZ"];
+const monthLabels = [
+  "Ocak",
+  "Şubat",
+  "Mart",
+  "Nisan",
+  "Mayıs",
+  "Haziran",
+  "Temmuz",
+  "Ağustos",
+  "Eylül",
+  "Ekim",
+  "Kasım",
+  "Aralık",
+];
 
 function toIsoDate(date: Date) {
   const y = date.getFullYear();
@@ -195,14 +210,19 @@ export default function StaffPreferenceCalendar({
   onSelectDate,
   onToggleShift,
   onToggleMonthShift,
+  onMonthChange,
 }: StaffPreferenceCalendarProps) {
   const calendarRef = useRef<HTMLDivElement | null>(null);
+  const dayMenuRef = useRef<HTMLDivElement | null>(null);
+  const monthPickerRef = useRef<HTMLDivElement | null>(null);
+  const bulkMenuRef = useRef<HTMLDivElement | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bulkCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [renderedMenuDate, setRenderedMenuDate] = useState<string | null>(selectedDate);
   const [menuOpen, setMenuOpen] = useState(Boolean(selectedDate));
   const [renderedBulkMenu, setRenderedBulkMenu] = useState(false);
   const [bulkMenuOpen, setBulkMenuOpen] = useState(false);
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const grid = getMonthGrid(monthDate);
   const weekCount = Math.max(1, grid.length / 7);
   const currentMonthDates = grid.filter((cell) => cell.isCurrentMonth).map((cell) => cell.date);
@@ -213,6 +233,28 @@ export default function StaffPreferenceCalendar({
     acc[item.date].push(item);
     return acc;
   }, {});
+  const currentYear = monthDate.getFullYear();
+  const yearOptions = Array.from({ length: 5 }, (_, index) => currentYear - 2 + index);
+
+  const handleSelectMonth = (monthIndex: number) => {
+    onMonthChange?.(new Date(monthDate.getFullYear(), monthIndex, 1));
+    setMonthPickerOpen(false);
+  };
+
+  const handleSelectYear = (year: number) => {
+    onMonthChange?.(new Date(year, monthDate.getMonth(), 1));
+    setMonthPickerOpen(false);
+  };
+
+  const closeDayMenu = useCallback(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setMenuOpen(false);
+    setRenderedMenuDate(null);
+    onSelectDate(null);
+  }, [onSelectDate]);
 
   useEffect(() => {
     if (closeTimerRef.current) {
@@ -223,6 +265,8 @@ export default function StaffPreferenceCalendar({
     if (selectedDate) {
       setRenderedMenuDate(selectedDate);
       setMenuOpen(true);
+      setBulkMenuOpen(false);
+      setMonthPickerOpen(false);
       return;
     }
 
@@ -255,14 +299,20 @@ export default function StaffPreferenceCalendar({
   }, [bulkMenuOpen, renderedBulkMenu]);
 
   useEffect(() => {
-    if (!selectedDate && !bulkMenuOpen) {
+    if (!selectedDate && !bulkMenuOpen && !monthPickerOpen) {
       return;
     }
 
     const handlePointerDown = (event: MouseEvent) => {
-      if (!calendarRef.current?.contains(event.target as Node)) {
-        onSelectDate(null);
+      const target = event.target as Node;
+      const clickedDayMenu = dayMenuRef.current?.contains(target);
+      const clickedMonthPicker = monthPickerRef.current?.contains(target);
+      const clickedBulkMenu = bulkMenuRef.current?.contains(target);
+
+      if (!clickedDayMenu && !clickedMonthPicker && !clickedBulkMenu) {
+        closeDayMenu();
         setBulkMenuOpen(false);
+        setMonthPickerOpen(false);
       }
     };
 
@@ -270,7 +320,7 @@ export default function StaffPreferenceCalendar({
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
     };
-  }, [bulkMenuOpen, onSelectDate, selectedDate]);
+  }, [bulkMenuOpen, closeDayMenu, monthPickerOpen, selectedDate]);
 
   useEffect(() => {
     return () => {
@@ -285,10 +335,10 @@ export default function StaffPreferenceCalendar({
 
   return (
     <div ref={calendarRef} className="flex h-full min-h-0 flex-col">
-      <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-[26px] border border-slate-200 bg-white">
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+      <div className="staff-calendar-shell flex h-full min-h-0 flex-col overflow-hidden rounded-[26px] border border-slate-100 bg-white">
+        <div className="staff-calendar-header grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-slate-200 px-4 py-3">
           <div className="flex items-center gap-3">
-            <h3 className="text-[20px] font-bold tracking-[-0.02em] text-slate-900">
+            <h3 className="sr-only">
               {getMonthTitle(monthDate)}
             </h3>
             <div className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-600">
@@ -296,17 +346,86 @@ export default function StaffPreferenceCalendar({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                closeDayMenu();
+                setBulkMenuOpen(false);
+                setMonthPickerOpen((current) => !current);
+              }}
+              className="inline-flex min-w-[150px] items-center justify-center gap-1.5 rounded-xl border border-slate-100 bg-slate-50/70 px-2.5 py-1 text-[14px] font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-slate-900"
+              aria-expanded={monthPickerOpen}
+              aria-label={`Ay ve yıl seç: ${getMonthTitle(monthDate)}`}
+            >
+              {getMonthTitle(monthDate)}
+              <ChevronDown
+                className={[
+                  "h-3.5 w-3.5 text-slate-400 transition-transform",
+                  monthPickerOpen ? "rotate-180" : "",
+                ].join(" ")}
+              />
+            </button>
+
+            {monthPickerOpen ? (
+              <div
+                ref={monthPickerRef}
+                className="absolute left-1/2 top-[calc(100%+10px)] z-[90] w-[338px] -translate-x-1/2 rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_26px_54px_-34px_rgba(15,23,42,0.36)]"
+              >
+                <div className="grid grid-cols-3 gap-2">
+                  {monthLabels.map((label, index) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => handleSelectMonth(index)}
+                      className={[
+                        "rounded-xl px-3 py-2 text-sm font-bold transition",
+                        index === monthDate.getMonth()
+                          ? "bg-blue-600 text-white shadow-[0_14px_28px_-18px_rgba(37,99,235,0.55)]"
+                          : "bg-slate-50 text-slate-600 hover:bg-blue-50 hover:text-blue-600",
+                      ].join(" ")}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-3 grid grid-cols-5 gap-2 border-t border-slate-100 pt-3">
+                  {yearOptions.map((year) => (
+                    <button
+                      key={year}
+                      type="button"
+                      onClick={() => handleSelectYear(year)}
+                      className={[
+                        "rounded-xl px-2 py-2 text-xs font-extrabold transition",
+                        year === monthDate.getFullYear()
+                          ? "bg-slate-900 text-white"
+                          : "bg-slate-50 text-slate-600 hover:bg-blue-50 hover:text-blue-600",
+                      ].join(" ")}
+                    >
+                      {year}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="flex items-center justify-end gap-2">
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setBulkMenuOpen((current) => !current)}
+                onClick={() => {
+                  closeDayMenu();
+                  setMonthPickerOpen(false);
+                  setBulkMenuOpen((current) => !current);
+                }}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-blue-200 hover:bg-blue-50"
               >
                 Tümünü Seç
               </button>
               {renderedBulkMenu ? (
                 <div
+                  ref={bulkMenuRef}
                   className={[
                     "absolute right-0 top-[calc(100%+10px)] z-[90] transition-all duration-200 ease-out",
                     bulkMenuOpen
@@ -466,8 +585,9 @@ export default function StaffPreferenceCalendar({
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
-                        onSelectDate(isSelected ? null : cell.date);
+                          onSelectDate(isSelected ? null : cell.date);
                           setBulkMenuOpen(false);
+                          setMonthPickerOpen(false);
                         }}
                         className={[
                           "z-10 flex h-12 w-12 cursor-pointer items-center justify-center rounded-[18px] border transition duration-200 ease-out",
@@ -484,6 +604,7 @@ export default function StaffPreferenceCalendar({
 
                   {isMenuRendered && cell.isCurrentMonth ? (
                     <div
+                      ref={dayMenuRef}
                       className={[
                         "absolute z-[80] transition-all duration-200 ease-out",
                         horizontalMenuPosition,
@@ -497,7 +618,10 @@ export default function StaffPreferenceCalendar({
                         shiftTypes={shiftTypes}
                         selectedDatePreferences={selectedDatePreferences}
                         savingShiftIds={savingShiftIds}
-                        onToggleShift={onToggleShift}
+                        onToggleShift={(shiftType) => {
+                          onToggleShift(shiftType);
+                          closeDayMenu();
+                        }}
                         title={null}
                       />
                     </div>

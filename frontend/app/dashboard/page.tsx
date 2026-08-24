@@ -8,13 +8,11 @@ import {
   Bot,
   CalendarDays,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
   Filter,
   Minus,
-  MoreVertical,
   Pin,
   Send,
   Sparkles,
@@ -25,7 +23,10 @@ import {
 import { apiClient } from "@/lib/api";
 import { getMe, type AuthUser } from "@/lib/auth";
 import { StaffDashboardView } from "@/components/dashboard/staff-dashboard-view";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ShadcnBarChart, ShadcnDonutChart, ShadcnLineChart, type ChartConfig } from "@/components/ui/chart";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -85,7 +86,6 @@ type ScheduleRow = {
   shifts: ScheduleCell[];
 };
 
-type MetricTone = "blue" | "green" | "purple" | "amber";
 type ActiveModal =
   | "workload"
   | "distribution"
@@ -122,6 +122,50 @@ const assistantPromptRows = [
   "Uygunluk skorumuz nasıl görünüyor?",
   "Nöbet gereksinimleri karşılanıyor mu?",
 ];
+
+const distributionChartConfig = {
+  count: {
+    label: "Vardiya",
+  },
+  Gündüz: {
+    label: "Gündüz",
+    color: "#2563eb",
+  },
+  Akşam: {
+    label: "Akşam",
+    color: "#0f9f6e",
+  },
+  Gece: {
+    label: "Gece",
+    color: "#7c3aed",
+  },
+  Nöbet: {
+    label: "Nöbet",
+    color: "#f59e0b",
+  },
+  İzinli: {
+    label: "İzinli",
+    color: "#64748b",
+  },
+  Dinlenme: {
+    label: "Dinlenme",
+    color: "#cbd5e1",
+  },
+} satisfies ChartConfig;
+
+const dayShiftChartConfig = {
+  shifts: {
+    label: "Vardiya",
+    color: "#4c5bf6",
+  },
+} satisfies ChartConfig;
+
+const scoreChartConfig = {
+  score: {
+    label: "Uygunluk",
+    color: "#2563eb",
+  },
+} satisfies ChartConfig;
 
 function toIsoDate(date: Date) {
   const year = date.getFullYear();
@@ -205,52 +249,6 @@ function formatStaffDisplayName(name: string) {
 
   const [firstName, ...rest] = parts;
   return `${firstName} ${rest.map((part) => `${part[0]}.`).join(" ")}`;
-}
-
-function SummaryMetric({
-  icon,
-  value,
-  label,
-  note,
-  tone,
-  onClick,
-}: {
-  icon: ReactNode;
-  value: string;
-  label: string;
-  note: string;
-  tone: MetricTone;
-  onClick?: () => void;
-}) {
-  const palette = {
-    blue: { bg: "#eef4ff", color: "#2563eb" },
-    green: { bg: "#eafaf0", color: "#22a35a" },
-    purple: { bg: "#f1e9ff", color: "#7c3aed" },
-    amber: { bg: "#fff7e6", color: "#f59e0b" },
-  }[tone];
-
-  return (
-    <div
-      style={{ ...styles.summaryMetric, ...(onClick ? styles.clickableMetric : null) }}
-      role={onClick ? "button" : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      onClick={onClick}
-      onKeyDown={(event) => {
-        if (!onClick) return;
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onClick();
-        }
-      }}
-    >
-      <span style={{ ...styles.metricIcon, background: palette.bg, color: palette.color }}>{icon}</span>
-      <div>
-        <strong style={styles.metricValue}>{value}</strong>
-        <p style={styles.metricLabel}>{label}</p>
-        <small style={{ ...styles.metricNote, color: palette.color }}>{note}</small>
-      </div>
-    </div>
-  );
 }
 
 function ShiftChip({ shift }: { shift: ScheduleCell }) {
@@ -555,6 +553,23 @@ export default function DashboardPage() {
   }, [filteredScheduleRows, visibleDates]);
 
   const maxDayShiftCount = Math.max(...dayShiftCounts, 1);
+  const distributionChartData = useMemo(
+    () =>
+      distributionItems.map((item) => ({
+        name: item.type,
+        count: item.count,
+        fill: `var(--color-${item.type})`,
+      })),
+    [distributionItems]
+  );
+  const dayShiftChartData = useMemo(
+    () =>
+      weekDates.map((date, index) => ({
+        day: formatDayLabel(date),
+        shifts: dayShiftCounts[index],
+      })),
+    [dayShiftCounts, weekDates]
+  );
   const scoreHistory = useMemo(() => {
     const current = suitabilityScore || 94;
     return [Math.max(80, current - 6), Math.max(82, current - 4), Math.max(84, current - 1), current - 3, current, current, current];
@@ -567,6 +582,14 @@ export default function DashboardPage() {
       label: `${19 + index} May`,
     }));
   }, [scoreHistory]);
+  const scoreLineChartData = useMemo(
+    () =>
+      scoreChartPoints.map((point) => ({
+        day: point.label,
+        score: point.score,
+      })),
+    [scoreChartPoints]
+  );
   const scoreLinePath = scoreChartPoints.map((point) => `${point.x},${point.y}`).join(" ");
   const rowsPerPage = 5;
   const schedulePageCount = Math.max(1, Math.ceil(filteredScheduleRows.length / rowsPerPage));
@@ -952,7 +975,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <main ref={dashboardMainRef} className="dashboard-main-responsive" style={styles.main}>
+    <main ref={dashboardMainRef} data-graphic-language="shadcn-ops" className="dashboard-main-responsive" style={styles.main}>
       <style jsx global>{`
         .dashboard-main-responsive {
           width: 100%;
@@ -965,10 +988,6 @@ export default function DashboardPage() {
           min-height: 0;
         }
 
-        .dashboard-metric-grid-responsive {
-          grid-template-columns: repeat(5, minmax(145px, 1fr)) !important;
-        }
-
         .dashboard-bottom-insights-responsive {
           grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr) minmax(0, 1.18fr) !important;
         }
@@ -978,9 +997,6 @@ export default function DashboardPage() {
             grid-template-columns: 1fr !important;
           }
 
-          .dashboard-metric-grid-responsive {
-            grid-template-columns: repeat(3, minmax(170px, 1fr)) !important;
-          }
         }
 
         @media (max-width: 900px) {
@@ -988,15 +1004,10 @@ export default function DashboardPage() {
             padding: 10px 12px 18px !important;
           }
 
-          .dashboard-metric-grid-responsive,
           .dashboard-bottom-insights-responsive {
             grid-template-columns: 1fr !important;
           }
 
-          .dashboard-plan-toolbar-responsive {
-            grid-template-columns: 1fr !important;
-            justify-items: stretch !important;
-          }
         }
 
         @media (max-width: 640px) {
@@ -1007,172 +1018,129 @@ export default function DashboardPage() {
       `}</style>
       <div className="dashboard-grid-responsive" style={styles.dashboardGrid}>
         <div style={styles.leftColumn}>
-          <div style={styles.errorStack}>
-            {summaryError ? <p style={styles.errorText}>{summaryError}</p> : null}
-            {scheduleError ? <p style={styles.errorText}>{scheduleError}</p> : null}
-          </div>
-
-          <section className="dashboard-metric-grid-responsive" style={styles.metricGrid}>
-            <SummaryMetric
-              icon={<UsersRound size={24} />}
-              value={`${activeStaffCount} / ${staffCapacity}`}
-              label="Aktif Personel"
-              note="Detaylı Liste"
-              tone="blue"
-              onClick={() => setActiveModal("metric-staff")}
-            />
-            <SummaryMetric
-              icon={<CheckCircle2 size={24} />}
-              value={`${suitabilityScore}%`}
-              label="Genel Uygunluk Skoru"
-              note={totalAssignments ? "Çok iyi" : "Veri bekleniyor"}
-              tone="green"
-              onClick={() => setActiveModal("metric-score")}
-            />
-            <SummaryMetric
-              icon={<Clock3 size={24} />}
-              value={String(workloadAverage || 30.4)}
-              label="Kişi Başına Ortalama Saat"
-              note="Hedef: ≤ 45 saat"
-              tone="purple"
-              onClick={() => setActiveModal("metric-hours")}
-            />
-            <SummaryMetric
-              icon={<Clock3 size={24} />}
-              value={String(plannedHours)}
-              label="Toplam Planlanan Saat"
-              note="Bu Hafta"
-              tone="amber"
-              onClick={() => setActiveModal("metric-planned-hours")}
-            />
-            <SummaryMetric
-              icon={<CalendarDays size={24} />}
-              value={String(plannedShiftCount)}
-              label="Toplam Vardiya"
-              note="Bu Hafta"
-              tone="blue"
-              onClick={() => setActiveModal("metric-shifts")}
-            />
-          </section>
+          {summaryError || scheduleError ? (
+            <div style={styles.errorStack}>
+              {summaryError ? <p style={styles.errorText}>{summaryError}</p> : null}
+              {scheduleError ? <p style={styles.errorText}>{scheduleError}</p> : null}
+            </div>
+          ) : null}
 
           <section style={styles.planCard}>
             <div style={styles.planTitleBar}>
               <h2 style={styles.planTitle}>Haftalık Vardiya Programı</h2>
-              <button type="button" style={styles.iconOnlyButton} aria-label="Daha fazla">
-                <MoreVertical size={17} />
-              </button>
-            </div>
-            <div className="dashboard-plan-toolbar-responsive" style={styles.planToolbar}>
-              <div style={styles.viewToggle}>
-                <button
-                  type="button"
-                  style={viewMode === "weekly" ? styles.viewToggleActive : styles.viewToggleButton}
-                  onClick={() => setViewMode("weekly")}
-                >
-                  <CalendarDays size={14} />
-                  Haftalık
-                </button>
-                <button
-                  type="button"
-                  style={viewMode === "daily" ? styles.viewToggleActive : styles.viewToggleButton}
-                  onClick={() => setViewMode("daily")}
-                >
-                  Günlük
-                </button>
-              </div>
+              <div style={styles.planHeaderControls}>
+                <div style={styles.viewToggle} aria-label="Program görünümü">
+                  <button
+                    type="button"
+                    style={viewMode === "weekly" ? styles.viewToggleActive : styles.viewToggleButton}
+                    aria-label="Haftalık görünüm"
+                    title="Haftalık görünüm"
+                    onClick={() => setViewMode("weekly")}
+                  >
+                    <CalendarDays size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    style={viewMode === "daily" ? styles.viewToggleActive : styles.viewToggleButton}
+                    aria-label="Günlük görünüm"
+                    title="Günlük görünüm"
+                    onClick={() => setViewMode("daily")}
+                  >
+                    <Clock3 size={15} />
+                  </button>
+                </div>
 
-              <div style={styles.weekNavigator}>
-                <button
-                  type="button"
-                  style={navButtonStyle("prev")}
-                  aria-label={viewMode === "weekly" ? "Önceki hafta" : "Önceki gün"}
-                  onClick={() => navigateSchedule(-1)}
-                  onMouseEnter={() => setHoveredNav("prev")}
-                  onMouseLeave={() => {
-                    setHoveredNav(null);
-                    setPressedNav(null);
-                  }}
-                  onMouseDown={() => setPressedNav("prev")}
-                  onMouseUp={() => setPressedNav(null)}
-                >
-                  <ChevronLeft size={18} />
-                </button>
-                <strong>{viewMode === "weekly" ? formatWeekRange(weekStart) : formatSingleDay(weekStart)}</strong>
-                <button
-                  type="button"
-                  style={navButtonStyle("next")}
-                  aria-label={viewMode === "weekly" ? "Sonraki hafta" : "Sonraki gün"}
-                  onClick={() => navigateSchedule(1)}
-                  onMouseEnter={() => setHoveredNav("next")}
-                  onMouseLeave={() => {
-                    setHoveredNav(null);
-                    setPressedNav(null);
-                  }}
-                  onMouseDown={() => setPressedNav("next")}
-                  onMouseUp={() => setPressedNav(null)}
-                >
-                  <ChevronRight size={18} />
-                </button>
-              </div>
+                <div style={styles.weekNavigator}>
+                  <button
+                    type="button"
+                    style={navButtonStyle("prev")}
+                    aria-label={viewMode === "weekly" ? "Önceki hafta" : "Önceki gün"}
+                    onClick={() => navigateSchedule(-1)}
+                    onMouseEnter={() => setHoveredNav("prev")}
+                    onMouseLeave={() => {
+                      setHoveredNav(null);
+                      setPressedNav(null);
+                    }}
+                    onMouseDown={() => setPressedNav("prev")}
+                    onMouseUp={() => setPressedNav(null)}
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <span style={styles.weekRangeLabel}>{viewMode === "weekly" ? formatWeekRange(weekStart) : formatSingleDay(weekStart)}</span>
+                  <button
+                    type="button"
+                    style={navButtonStyle("next")}
+                    aria-label={viewMode === "weekly" ? "Sonraki hafta" : "Sonraki gün"}
+                    onClick={() => navigateSchedule(1)}
+                    onMouseEnter={() => setHoveredNav("next")}
+                    onMouseLeave={() => {
+                      setHoveredNav(null);
+                      setPressedNav(null);
+                    }}
+                    onMouseDown={() => setPressedNav("next")}
+                    onMouseUp={() => setPressedNav(null)}
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
 
-              <div style={styles.filterWrap}>
-                <button
-                  type="button"
-                  style={{
-                    ...styles.filterButton,
-                    ...(isFilterOpen ? styles.filterButtonActive : null),
-                  }}
-                  onClick={() => setIsFilterOpen((current) => !current)}
-                >
-                  <Filter size={14} />
-                  <span style={styles.filterButtonLabel}>
-                    {activeFilterCount > 0 ? `${activeFilterCount} filtre` : "Filtreler"}
-                  </span>
-                  <ChevronDown size={13} />
-                </button>
-                {isFilterOpen ? (
-                  <div style={styles.filterMenu}>
-                    <div style={styles.filterSection}>
-                      <span style={styles.filterSectionTitle}>Birim</span>
-                      <div style={styles.filterOptionGrid}>
-                        {departmentOptions.map((item) => (
-                          <button
-                            key={item}
-                            type="button"
-                            style={{
-                              ...styles.filterMenuItem,
-                              ...(departmentFilter === item ? styles.filterMenuItemActive : null),
-                            }}
-                            onClick={() => setDepartmentFilter(item)}
-                          >
-                            {item}
-                          </button>
-                        ))}
+                <div style={styles.filterWrap}>
+                  <button
+                    type="button"
+                    style={{
+                      ...styles.filterButton,
+                      ...(isFilterOpen ? styles.filterButtonActive : null),
+                    }}
+                    aria-label="Filtreler"
+                    title="Filtreler"
+                    onClick={() => setIsFilterOpen((current) => !current)}
+                  >
+                    <Filter size={15} />
+                    {activeFilterCount > 0 ? <span style={styles.filterCountBadge}>{activeFilterCount}</span> : null}
+                  </button>
+                  {isFilterOpen ? (
+                    <div style={styles.filterMenu}>
+                      <div style={styles.filterSection}>
+                        <span style={styles.filterSectionTitle}>Birim</span>
+                        <div style={styles.filterOptionGrid}>
+                          {departmentOptions.map((item) => (
+                            <button
+                              key={item}
+                              type="button"
+                              style={{
+                                ...styles.filterMenuItem,
+                                ...(departmentFilter === item ? styles.filterMenuItemActive : null),
+                              }}
+                              onClick={() => setDepartmentFilter(item)}
+                            >
+                              {item}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div style={styles.filterSection}>
+                        <span style={styles.filterSectionTitle}>Vardiya</span>
+                        <div style={styles.filterOptionGrid}>
+                          {(["Tümü", "Gündüz", "Akşam", "Gece", "Nöbet", "İzinli", "Dinlenme"] as ShiftFilter[]).map((item) => (
+                            <button
+                              key={item}
+                              type="button"
+                              style={{
+                                ...styles.filterMenuItem,
+                                ...(shiftFilter === item ? styles.filterMenuItemActive : null),
+                              }}
+                              onClick={() => setShiftFilter(item)}
+                            >
+                              {item}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </div>
-                    <div style={styles.filterSection}>
-                      <span style={styles.filterSectionTitle}>Vardiya</span>
-                      <div style={styles.filterOptionGrid}>
-                        {(["Tümü", "Gündüz", "Akşam", "Gece", "Nöbet", "İzinli", "Dinlenme"] as ShiftFilter[]).map((item) => (
-                          <button
-                            key={item}
-                            type="button"
-                            style={{
-                              ...styles.filterMenuItem,
-                              ...(shiftFilter === item ? styles.filterMenuItemActive : null),
-                            }}
-                            onClick={() => setShiftFilter(item)}
-                          >
-                            {item}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                ) : null}
+                  ) : null}
+                </div>
               </div>
             </div>
-
             <div style={styles.scheduleWrap}>
               <div
                 style={{
@@ -1256,12 +1224,8 @@ export default function DashboardPage() {
           </section>
 
           <section className="dashboard-bottom-insights-responsive" style={styles.bottomInsights}>
-            <article
-              style={{
-                ...styles.chartCard,
-                ...styles.clickableCard,
-                ...(isDistributionHovered ? styles.distributionCardHover : null),
-              }}
+            <Card
+              className="min-h-0 cursor-pointer overflow-hidden rounded-lg border-slate-200/90 bg-white/95 shadow-sm transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(37,99,235,0.09)]"
               role="button"
               tabIndex={0}
               onMouseEnter={() => setIsDistributionHovered(true)}
@@ -1271,28 +1235,34 @@ export default function DashboardPage() {
                 if (event.key === "Enter" || event.key === " ") setActiveModal("distribution");
               }}
             >
-              <div style={styles.sideTitleRow}>
-                <h3 style={{ ...styles.chartTitle, margin: 0 }}>Dağılım Analizi</h3>
-                <span style={styles.sideActionText}>Detay</span>
-              </div>
-              <div style={styles.distributionWrap}>
-                <div
-                  style={{
-                    ...styles.donutChart,
-                    ...(isDistributionHovered ? styles.donutChartHover : null),
-                  }}
+              <CardHeader className="flex-row items-center justify-between gap-2 px-3 py-2.5">
+                <CardTitle className="text-xs font-semibold text-slate-950">Dağılım Analizi</CardTitle>
+                <Badge variant="outline" className="rounded-md border-indigo-100 bg-indigo-50 px-2 py-0 text-[11px] font-semibold text-indigo-700">
+                  Detay
+                </Badge>
+              </CardHeader>
+              <CardContent className="grid min-h-[118px] grid-cols-[96px_1fr] items-center gap-2 px-3 pb-3 pt-0 max-sm:grid-cols-1">
+                <ShadcnDonutChart
+                  config={distributionChartConfig}
+                  data={distributionChartData}
+                  className="mx-auto aspect-square h-[92px]"
+                  innerRadius={26}
+                  outerRadius={42}
                 />
-                <div style={styles.distributionList}>
-                  <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#7ccf9a" }} />Gündüz <b>56%</b></span>
-                  <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#6ca1ff" }} />Akşam <b>28%</b></span>
-                  <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#9a7cf4" }} />Gece <b>12%</b></span>
-                  <span style={styles.distributionItem}><i style={{ ...styles.distributionDot, background: "#cbd5e1" }} />Boş <b>4%</b></span>
+                <div className="grid gap-1.5 text-[11px] font-semibold text-slate-600">
+                  {(distributionItems.length > 0 ? distributionItems : [{ type: "Dinlenme" as ShiftKind, count: 0, percent: 0, color: "#cbd5e1" }]).slice(0, 4).map((item) => (
+                    <span key={item.type} className="grid grid-cols-[10px_1fr_auto] items-center gap-2">
+                      <i className="size-2.5 rounded-full" style={{ background: item.color }} />
+                      <span>{item.type}</span>
+                      <b className="font-data text-slate-950">{item.percent}%</b>
+                    </span>
+                  ))}
                 </div>
-              </div>
-            </article>
+              </CardContent>
+            </Card>
 
-            <article
-              style={{ ...styles.chartCard, ...styles.clickableCard }}
+            <Card
+              className="min-h-0 cursor-pointer overflow-hidden rounded-lg border-slate-200/90 bg-white/95 shadow-sm transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(37,99,235,0.09)]"
               role="button"
               tabIndex={0}
               onClick={() => setActiveModal("day-shifts")}
@@ -1300,23 +1270,24 @@ export default function DashboardPage() {
                 if (event.key === "Enter" || event.key === " ") setActiveModal("day-shifts");
               }}
             >
-              <div style={styles.chartHeader}>
-                <h3 style={styles.chartTitle}>Günlere Göre Toplam Vardiya</h3>
-                <span style={styles.chartSelect}>Vardiya Sayısı <ChevronDown size={13} /></span>
-              </div>
-              <div style={styles.barChart}>
-                {weekDates.map((date, index) => (
-                  <div key={toIsoDate(date)} style={styles.barColumn}>
-                    <strong>{dayShiftCounts[index]}</strong>
-                    <span style={{ ...styles.barFill, height: `${Math.max(18, (dayShiftCounts[index] / maxDayShiftCount) * 86)}px` }} />
-                    <small>{formatDayLabel(date)}</small>
-                  </div>
-                ))}
-              </div>
-            </article>
+              <CardHeader className="flex-row items-center justify-between gap-2 px-3 py-2.5">
+                <CardTitle className="text-xs font-semibold text-slate-950">Günlere Göre Toplam Vardiya</CardTitle>
+                <Badge variant="outline" className="rounded-md border-slate-200 bg-slate-50 px-2 py-0 text-[11px] font-semibold text-slate-600">
+                  Vardiya Sayısı
+                </Badge>
+              </CardHeader>
+              <CardContent className="px-3 pb-3 pt-0">
+                <ShadcnBarChart
+                  config={dayShiftChartConfig}
+                  data={dayShiftChartData}
+                  maxValue={maxDayShiftCount}
+                  className="h-[116px] w-full"
+                />
+              </CardContent>
+            </Card>
 
-            <article
-              style={{ ...styles.chartCard, ...styles.clickableCard }}
+            <Card
+              className="min-h-0 cursor-pointer overflow-hidden rounded-lg border-slate-200/90 bg-white/95 shadow-sm transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(37,99,235,0.09)]"
               role="button"
               tabIndex={0}
               onClick={() => setActiveModal("score-history")}
@@ -1324,43 +1295,32 @@ export default function DashboardPage() {
                 if (event.key === "Enter" || event.key === " ") setActiveModal("score-history");
               }}
             >
-              <div style={styles.chartHeader}>
-                <h3 style={styles.chartTitle}>Uygunluk Skoru Geçmişi</h3>
-                <span style={styles.chartSelect}>7 Gün <ChevronDown size={13} /></span>
-              </div>
-              <div style={styles.scoreChart}>
-                <svg viewBox="0 0 390 150" preserveAspectRatio="none" style={styles.scoreLineSvg} aria-hidden="true">
-                  <defs>
-                    <linearGradient id="scoreLineGradient" x1="0" x2="1" y1="0" y2="0">
-                      <stop offset="0%" stopColor="#7c3aed" />
-                      <stop offset="100%" stopColor="#2563eb" />
-                    </linearGradient>
-                  </defs>
-                  <polyline points={scoreLinePath} fill="none" stroke="url(#scoreLineGradient)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-                  {scoreChartPoints.map((point) => (
-                    <g key={`${point.label}-${point.score}`}>
-                      <circle cx={point.x} cy={point.y} r="5.5" fill="#ffffff" stroke="#3157e8" strokeWidth="3" />
-                      <text x={point.x} y={point.y - 12} textAnchor="middle" style={styles.scoreSvgLabel}>%{point.score}</text>
-                    </g>
-                  ))}
-                </svg>
-                <div style={styles.scoreAxisLabels}>
-                  {scoreChartPoints.map((point) => (
-                    <span key={point.label}>{point.label}</span>
-                  ))}
-                </div>
-              </div>
-            </article>
+              <CardHeader className="flex-row items-center justify-between gap-2 px-3 py-2.5">
+                <CardTitle className="text-xs font-semibold text-slate-950">Uygunluk Skoru Geçmişi</CardTitle>
+                <Badge variant="outline" className="rounded-md border-blue-100 bg-blue-50 px-2 py-0 text-[11px] font-semibold text-blue-700">
+                  7 Gün
+                </Badge>
+              </CardHeader>
+              <CardContent className="px-3 pb-3 pt-0">
+                <ShadcnLineChart config={scoreChartConfig} data={scoreLineChartData} className="h-[116px] w-full" />
+              </CardContent>
+            </Card>
           </section>
         </div>
 
         <aside style={styles.rightColumn}>
           <section style={styles.sideCard}>
-            <h3 style={styles.sideTitle}>Plan Özeti</h3>
+            <div style={styles.todaySummaryHeader}>
+              <h3 style={{ ...styles.sideTitle, margin: 0 }}>Bugün Özeti</h3>
+              <span style={styles.todayDateBadge}>
+                {new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" })}
+              </span>
+            </div>
             <div style={styles.planSummaryList}>
               <PlanSummaryRow icon={<UsersRound size={16} />} label="Aktif Personel" value={`${activeStaffCount} / ${staffCapacity}`} />
-              <PlanSummaryRow icon={<CalendarDays size={16} />} label="Toplam Vardiya" value={String(plannedShiftCount)} />
-              <PlanSummaryRow icon={<Clock3 size={16} />} label="Toplam Planlanan Saat" value={`${plannedHours} saat`} />
+              <PlanSummaryRow icon={<CalendarDays size={16} />} label="Toplam Vardiya" value={String(summary?.todaysAssignments ?? dayShiftCounts[0] ?? 0)} />
+              <PlanSummaryRow icon={<Clock3 size={16} />} label="Planlanan Saat" value={`${Math.max(summary?.todaysAssignments ?? dayShiftCounts[0] ?? 0, 1) * 8} saat`} />
+              <PlanSummaryRow icon={<CheckCircle2 size={16} />} label="Nöbetçi" value={String(distributionItems.find((item) => item.type === "Nöbet")?.count ?? 0)} />
             </div>
             <button type="button" style={styles.reportButton} onClick={() => setActiveModal("report")}>
               Detaylı Rapor
@@ -1422,46 +1382,6 @@ export default function DashboardPage() {
             <button type="button" style={styles.allUpdatesButton} onClick={() => setActiveModal("updates")}>Tüm Güncellemeleri Gör</button>
           </section>
 
-          <section
-            style={{
-              ...styles.assistantDockCard,
-              ...(isAssistantDockArmed ? styles.assistantDockCardActive : null),
-            }}
-            aria-label="AI asistan yuvası"
-          >
-            <div
-              ref={assistantDockRef}
-              style={{
-                ...styles.assistantDockSlot,
-                ...(isAssistantDockArmed ? styles.assistantDockSlotActive : null),
-              }}
-            >
-              <span style={styles.assistantDockHalo} />
-              <span style={styles.assistantDockCore} />
-            </div>
-            <div style={styles.assistantDockContent}>
-              <div style={styles.assistantDockTitleRow}>
-                <strong>AI Asistan</strong>
-                <Sparkles size={15} />
-              </div>
-              <span style={styles.assistantDockStatus}>
-                <i style={styles.assistantDockStatusDot} />
-                Çevrimiçi
-              </span>
-              <p style={styles.assistantDockCopy}>Vardiya yönetimi konusunda size yardımcı olabilirim.</p>
-              <button
-                type="button"
-                style={styles.assistantDockButton}
-                onClick={() => {
-                  animateAssistantToDock();
-                  window.setTimeout(() => setIsAssistantOpen(true), 180);
-                }}
-              >
-                Asistanı Aç
-                <ChevronRight size={15} />
-              </button>
-            </div>
-          </section>
         </aside>
       </div>
 
@@ -1794,9 +1714,9 @@ const styles: Record<string, React.CSSProperties> = {
     height: "100%",
     minHeight: 0,
     overflow: "auto",
-    padding: "12px 20px",
-    background: "linear-gradient(135deg,#f8fbff 0%,#f3f7ff 100%)",
-    fontFamily: "'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    padding: "10px 12px 12px",
+    background: "transparent",
+    fontFamily: "var(--font-body), Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
     color: "#0f1b3d",
     boxSizing: "border-box",
   },
@@ -1804,14 +1724,14 @@ const styles: Record<string, React.CSSProperties> = {
     height: "100%",
     minHeight: 0,
     display: "grid",
-    gridTemplateColumns: "minmax(760px, 1fr) 300px",
-    gap: 16,
+    gridTemplateColumns: "minmax(820px, 1fr) 300px",
+    gap: 10,
     alignItems: "stretch",
   },
   leftColumn: {
     display: "flex",
     flexDirection: "column",
-    gap: 14,
+    gap: 10,
     minWidth: 0,
     height: "100%",
     minHeight: 0,
@@ -1825,7 +1745,7 @@ const styles: Record<string, React.CSSProperties> = {
     gridTemplateRows: "min-content min-content min-content minmax(128px, 1fr)",
     gridAutoRows: "min-content",
     alignContent: "stretch",
-    gap: 14,
+    gap: 10,
     height: "100%",
     minHeight: 0,
     overflow: "visible",
@@ -1901,103 +1821,81 @@ const styles: Record<string, React.CSSProperties> = {
   errorText: {
     margin: 0,
     padding: "9px 12px",
-    borderRadius: 8,
+    borderRadius: 10,
     background: "#fff1f2",
     color: "#dc2626",
     fontSize: 12,
     fontWeight: 700,
   },
-  metricGrid: {
-    flex: "0.55 1 0",
-    minHeight: 94,
-    display: "grid",
-    gridTemplateColumns: "repeat(5, minmax(150px, 1fr))",
-    gap: 12,
-    alignItems: "stretch",
-  },
   planCard: {
-    flex: "2.65 1 0",
+    flex: "4.2 1 0",
     minHeight: 0,
     display: "flex",
     flexDirection: "column",
-    borderRadius: 12,
-    border: "1px solid #dfe7f4",
-    background: "#ffffff",
+    borderRadius: 14,
+    border: "1px solid rgba(218,226,244,0.96)",
+    background: "rgba(255,255,255,0.96)",
     overflow: "hidden",
-    boxShadow: "0 10px 24px rgba(15, 23, 42, 0.035)",
+    boxShadow: "0 14px 30px rgba(23,37,84,0.065)",
   },
   planTitleBar: {
-    minHeight: 48,
+    minHeight: 46,
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
-    padding: "0 16px",
+    gap: 10,
+    padding: "0 14px",
+    borderBottom: "1px solid #edf2f8",
   },
   planTitle: {
     margin: 0,
     color: "#0f1b3d",
-    fontSize: 17,
-    fontWeight: 800,
+    fontFamily: "var(--font-heading), Manrope, Inter, sans-serif",
+    fontSize: 16,
+    fontWeight: 750,
+    letterSpacing: 0,
   },
-  iconOnlyButton: {
-    width: 34,
-    height: 34,
-    display: "grid",
-    placeItems: "center",
-    borderRadius: 9,
-    border: "1px solid #dfe7f4",
-    background: "#ffffff",
-    color: "#62708c",
-    cursor: "pointer",
-  },
-  planToolbar: {
-    minHeight: 50,
-    display: "grid",
-    gridTemplateColumns: "220px 1fr 156px",
+  planHeaderControls: {
+    display: "inline-flex",
     alignItems: "center",
-    gap: 12,
-    padding: "0 16px 10px",
-    borderBottom: "1px solid #edf2f7",
-    position: "relative",
+    justifyContent: "flex-end",
+    gap: 6,
+    flexWrap: "wrap",
+    flexShrink: 0,
   },
   viewToggle: {
     display: "grid",
-    gridTemplateColumns: "repeat(2, 92px)",
+    gridTemplateColumns: "repeat(2, 34px)",
     alignItems: "center",
-    width: 184,
-    borderRadius: 7,
+    width: 68,
+    borderRadius: 9,
     border: "1px solid #dfe7f4",
     overflow: "hidden",
     background: "#ffffff",
   },
   viewToggleActive: {
-    height: 36,
+    width: 34,
+    height: 32,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    padding: "0 10px",
+    padding: 0,
     border: "none",
-    background: "#f8fbff",
-    color: "#1554d1",
-    fontSize: 12,
-    fontWeight: 700,
+    background: "#eef4ff",
+    color: "#2456e8",
     cursor: "pointer",
     transition: "background 160ms ease, color 160ms ease",
   },
   viewToggleButton: {
-    height: 36,
+    width: 34,
+    height: 32,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    padding: "0 10px",
+    padding: 0,
     border: "none",
     background: "#ffffff",
     color: "#31415f",
-    fontSize: 12,
-    fontWeight: 600,
     cursor: "pointer",
     transition: "background 160ms ease, color 160ms ease",
   },
@@ -2005,9 +1903,16 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
-    gap: 18,
+    gap: 10,
     color: "#0f1b3d",
-    fontSize: 15,
+    fontSize: 13,
+    fontWeight: 650,
+  },
+  weekRangeLabel: {
+    color: "#15213b",
+    fontSize: 13,
+    fontWeight: 650,
+    lineHeight: 1,
   },
   navButton: {
     width: 30,
@@ -2037,27 +1942,36 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: "flex-end",
   },
   filterButton: {
-    width: 142,
-    height: 38,
+    position: "relative",
+    width: 34,
+    height: 34,
     display: "inline-flex",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 7,
-    borderRadius: 8,
+    justifyContent: "center",
+    borderRadius: 9,
     border: "1px solid #dfe7f4",
     background: "#ffffff",
     color: "#46546b",
-    fontSize: 12,
-    fontWeight: 600,
-    padding: "0 10px",
+    padding: 0,
     cursor: "pointer",
     transition: "background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease",
   },
-  filterButtonLabel: {
-    flex: 1,
-    overflow: "hidden",
-    textAlign: "left",
-    whiteSpace: "nowrap",
+  filterCountBadge: {
+    position: "absolute",
+    top: -5,
+    right: -5,
+    minWidth: 16,
+    height: 16,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 999,
+    background: "#2456e8",
+    color: "#ffffff",
+    border: "2px solid #ffffff",
+    fontSize: 9,
+    fontWeight: 800,
+    lineHeight: 1,
   },
   filterButtonActive: {
     border: "1px solid #bcd0ff",
@@ -2367,7 +2281,7 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 6,
     color: "#52617d",
     fontSize: 11,
-    fontWeight: 700,
+    fontWeight: 850,
   },
   assistantDockStatusDot: {
     width: 8,
@@ -2391,7 +2305,7 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: "center",
     gap: 8,
     border: "none",
-    borderRadius: 8,
+    borderRadius: 10,
     background: "linear-gradient(135deg, #4f46e5, #3157e8)",
     color: "#ffffff",
     fontSize: 12,
@@ -2510,7 +2424,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   assistantMiniAvatar: {
     width: 36,
-    height: 36,
+    height: 40,
     display: "grid",
     placeItems: "center",
     borderRadius: "50%",
@@ -2564,46 +2478,66 @@ const styles: Record<string, React.CSSProperties> = {
     pointerEvents: "none",
   },
   sideCard: {
-    borderRadius: 11,
-    border: "1px solid #dfe7f4",
-    background: "#ffffff",
-    padding: "16px 17px",
-    boxShadow: "0 10px 24px rgba(15, 23, 42, 0.035)",
+    borderRadius: 14,
+    border: "1px solid rgba(218,226,244,0.96)",
+    background: "rgba(255,255,255,0.96)",
+    padding: "12px 14px",
+    boxShadow: "0 14px 30px rgba(23,37,84,0.065)",
+  },
+  todaySummaryHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginBottom: 10,
+  },
+  todayDateBadge: {
+    minHeight: 20,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 999,
+    background: "#dcfce7",
+    color: "#16a34a",
+    padding: "0 8px",
+    fontSize: 9,
+    fontWeight: 800,
+    whiteSpace: "nowrap",
   },
   planSummaryList: {
     display: "grid",
-    gap: 13,
-    marginTop: 4,
+    gap: 8,
+    marginTop: 2,
   },
   planSummaryRow: {
     display: "grid",
-    gridTemplateColumns: "28px 1fr auto",
+    gridTemplateColumns: "24px 1fr auto",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
     color: "#52617d",
-    fontSize: 12,
-    fontWeight: 700,
+    fontSize: 11,
+    fontWeight: 650,
   },
   planSummaryIcon: {
-    width: 28,
-    height: 28,
+    width: 24,
+    height: 24,
     display: "grid",
     placeItems: "center",
-    borderRadius: 8,
+    borderRadius: 7,
     background: "#eef4ff",
     color: "#3157e8",
   },
   reportButton: {
     width: "100%",
-    height: 36,
+    height: 34,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    gap: 9,
-    marginTop: 15,
+    gap: 7,
+    marginTop: 10,
     border: "none",
-    borderRadius: 8,
-    background: "#edf4ff",
+    borderRadius: 9,
+    background: "#e8f0ff",
     color: "#2456e8",
     fontSize: 12,
     fontWeight: 800,
@@ -2611,8 +2545,9 @@ const styles: Record<string, React.CSSProperties> = {
   },
   sideTitle: {
     margin: "0 0 12px",
+    fontFamily: "var(--font-heading), Manrope, Inter, sans-serif",
     fontSize: 15,
-    fontWeight: 700,
+    fontWeight: 750,
     color: "#0f1b3d",
   },
   sideTitleRow: {
@@ -2620,7 +2555,7 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "space-between",
     gap: 10,
-    marginBottom: 12,
+    marginBottom: 9,
   },
   sideActionText: {
     color: "#2563eb",
@@ -2642,46 +2577,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   sideStack: {
     display: "grid",
-    gap: 12,
-  },
-  summaryMetric: {
-    height: "100%",
-    minHeight: 84,
-    display: "flex",
-    alignItems: "center",
-    gap: 14,
-    borderRadius: 9,
-    border: "1px solid #e3eaf4",
-    background: "#ffffff",
-    padding: "10px 12px",
-  },
-  clickableMetric: {
-    cursor: "pointer",
-    transition: "transform 180ms ease, box-shadow 180ms ease, border 180ms ease",
-  },
-  metricIcon: {
-    width: 46,
-    height: 46,
-    display: "grid",
-    placeItems: "center",
-    borderRadius: 10,
-    flexShrink: 0,
-  },
-  metricValue: {
-    display: "block",
-    color: "#0f1b3d",
-    fontSize: 18,
-    lineHeight: 1,
-  },
-  metricLabel: {
-    margin: "5px 0 3px",
-    color: "#66708c",
-    fontSize: 12,
-    fontWeight: 600,
-  },
-  metricNote: {
-    fontSize: 12,
-    fontWeight: 700,
+    gap: 8,
   },
   distributionWrap: {
     display: "grid",
@@ -2729,14 +2625,14 @@ const styles: Record<string, React.CSSProperties> = {
   },
   workloadList: {
     display: "grid",
-    gap: 10,
+    gap: 7,
   },
   workloadRow: {
     display: "grid",
-    gap: 7,
-    borderRadius: 8,
-    border: "1px solid #e7edf7",
-    background: "#fbfdff",
+    gap: 6,
+    borderRadius: 10,
+    border: "1px solid #e3eaf5",
+    background: "linear-gradient(180deg,#ffffff 0%,#f8fbff 100%)",
     padding: "9px 10px",
   },
   workloadMeta: {
@@ -2744,12 +2640,12 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "space-between",
     gap: 10,
-    fontSize: 12,
-    fontWeight: 700,
+    fontSize: 11,
+    fontWeight: 650,
     color: "#273653",
   },
   workloadTrack: {
-    height: 7,
+    height: 6,
     overflow: "hidden",
     borderRadius: 99,
     background: "#edf3ff",
@@ -2768,11 +2664,11 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 600,
   },
   bottomInsights: {
-    flex: "1.1 1 0",
+    flex: "0.95 1 0",
     display: "grid",
     gridTemplateColumns: "1fr 1.3fr 1.3fr",
-    gap: 14,
-    minHeight: 210,
+    gap: 10,
+    minHeight: 160,
     alignItems: "stretch",
   },
   chartCard: {
@@ -2798,8 +2694,8 @@ const styles: Record<string, React.CSSProperties> = {
   chartTitle: {
     margin: 0,
     color: "#0f1b3d",
-    fontSize: 14,
-    fontWeight: 800,
+    fontSize: 12,
+    fontWeight: 700,
   },
   chartSelect: {
     height: 28,

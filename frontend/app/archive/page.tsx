@@ -964,8 +964,8 @@ const styles: Record<string, React.CSSProperties> = {
   page: {
     height: "100%",
     overflow: "auto",
-    padding: 28,
-    background: "linear-gradient(135deg,#f8fbff,#f3f7ff)",
+    padding: 0,
+    background: "transparent",
     color: "#101a36",
     fontFamily: "'Inter','Segoe UI',sans-serif",
   },

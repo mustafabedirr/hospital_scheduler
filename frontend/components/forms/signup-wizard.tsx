@@ -30,11 +30,17 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { register, type RegisterPayload } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
 
 type Purpose = "personal" | "manager" | "invite";
 type Step = 1 | 2 | 3 | 4;
+
+type SignupWizardProps = {
+  embedded?: boolean;
+  onRequestLogin?: () => void;
+};
 
 type FormState = {
   fullName: string;
@@ -141,6 +147,9 @@ function cn(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
 
+const authFieldControlClass =
+  "h-10 rounded-[10px] border-slate-200 bg-white text-sm text-slate-900 shadow-none placeholder:text-slate-400 focus-visible:border-[#4854f5] focus-visible:ring-[#4854f5]/20";
+
 const DESIGN_WIDTH = 1060;
 const DESIGN_HEIGHT = 720;
 const DESIGN_GUTTER = 24;
@@ -190,7 +199,7 @@ function useScaledDesignArea(
   return { frameStyle, canvasStyle, scale };
 }
 
-export default function SignupWizard() {
+export default function SignupWizard({ embedded = false, onRequestLogin }: SignupWizardProps) {
   const [step, setStep] = useState<Step>(1);
   const [form, setForm] = useState<FormState>(initialState);
   const [showPassword, setShowPassword] = useState(false);
@@ -306,30 +315,35 @@ export default function SignupWizard() {
   };
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#edf3ff]">
-      <Image
+    <main className={cn("signup-wizard", embedded ? "min-h-0" : "relative min-h-screen overflow-hidden bg-[#edf3ff]")}>
+      {!embedded && <Image
         src="/images/signup/main-background.png"
         alt=""
         fill
         priority
         className="pointer-events-none object-cover object-center"
         sizes="100vw"
-      />
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(145deg,rgba(242,247,255,0.28),rgba(255,255,255,0.16),rgba(237,244,255,0.3))]" />
+      />}
+      {!embedded && <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(145deg,rgba(242,247,255,0.28),rgba(255,255,255,0.16),rgba(237,244,255,0.3))]" />}
 
-      <Link
+      {!embedded && <Link
         href="/"
         className="absolute left-3 top-3 z-20 inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-[#dce7ff] bg-white/90 text-[#4568e6] shadow-[0_12px_30px_rgba(74,105,196,0.12)] transition hover:-translate-y-0.5 sm:left-5 sm:top-5"
         aria-label="Ana sayfaya dön"
       >
         <ArrowLeft className="h-4 w-4" />
-      </Link>
+      </Link>}
 
-      <div className="relative z-10 flex min-h-screen w-full items-center justify-center overflow-hidden p-3 sm:p-5">
-        <div className="relative shrink-0" style={frameStyle}>
-          <div className="absolute left-0 top-0" style={canvasStyle}>
-            <section className="relative z-10 grid h-[720px] w-[1060px] grid-cols-[0.92fr_0.69fr] overflow-hidden rounded-[26px] border border-[#dfe8ff] bg-white/18 shadow-[0_22px_56px_rgba(53,85,176,0.14)] backdrop-blur-[12px]">
-          <Image
+      <div className={cn(embedded ? "flex min-h-0 flex-1 flex-col" : "relative z-10 flex min-h-screen w-full items-center justify-center overflow-hidden p-3 sm:p-5")}>
+        <div className={cn(embedded ? "flex min-h-0 flex-1 flex-col" : "relative shrink-0")} style={embedded ? undefined : frameStyle}>
+          <div className={cn(embedded ? "flex min-h-0 flex-1 flex-col" : "absolute left-0 top-0")} style={embedded ? undefined : canvasStyle}>
+            <section className={cn(
+              "relative z-10 overflow-hidden",
+              embedded
+                ? "flex min-h-0 flex-1 flex-col bg-transparent"
+                : "grid h-[720px] w-[1060px] grid-cols-[0.92fr_0.69fr] rounded-[26px] border border-[#dfe8ff] bg-white/18 shadow-[0_22px_56px_rgba(53,85,176,0.14)] backdrop-blur-[12px]",
+            )}>
+          {!embedded && <Image
             src="/images/signup/signup-background.png"
             alt=""
             fill
@@ -338,10 +352,10 @@ export default function SignupWizard() {
             unoptimized
             className="pointer-events-none object-cover object-[50%_0%]"
             sizes="1060px"
-          />
-          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(160deg,rgba(255,255,255,0.03),rgba(255,255,255,0.01),rgba(255,255,255,0))]" />
+          />}
+          {!embedded && <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(160deg,rgba(255,255,255,0.03),rgba(255,255,255,0.01),rgba(255,255,255,0))]" />}
 
-          <aside className="relative flex overflow-hidden">
+          {!embedded && <aside className="relative flex overflow-hidden">
 
             <div className="ml-4 relative z-10 flex h-full w-full flex-col px-5 pb-3 pt-4">
               <div className="ml-1 flex items-center gap-3">
@@ -360,7 +374,7 @@ export default function SignupWizard() {
                 </div>
               </div>
 
-              <div className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-full border border-[#dce8ff] bg-white/72 px-2 py-1 text-[8px] font-bold uppercase tracking-[0.05em] text-[#295ae7]">
+              <div className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-full border border-[#dfe6ff] bg-white/72 px-2 py-1 text-[8px] font-bold uppercase tracking-[0.05em] text-[#4854f5]">
                 <ShieldCheck className="h-3 w-3" />
                 Hastane Personel Organizasyon Sistemi
               </div>
@@ -379,7 +393,7 @@ export default function SignupWizard() {
                 </p>
               </div>
 
-              <div className="mt-4 h-1 w-10 rounded-full bg-[#295ae7]" />
+              <div className="mt-4 h-1 w-10 rounded-full bg-[#4854f5]" />
 
               <div className="mt-3 grid grid-cols-3 gap-0">
                 {SIDE_FEATURES.map((item) => {
@@ -410,9 +424,12 @@ export default function SignupWizard() {
               </div>
 
             </div>
-          </aside>
+          </aside>}
 
-          <section className="relative flex min-w-0 -translate-x-2 flex-col bg-white/14 px-5 py-5">
+          <section className={cn(
+            "relative flex min-w-0 flex-col",
+            embedded ? "min-h-0 flex-1" : "-translate-x-2 bg-white/14 px-5 py-5",
+          )}>
             <SignupStepper
               currentStep={step}
               completed={Boolean(createdUsername)}
@@ -420,7 +437,12 @@ export default function SignupWizard() {
               onStepSelect={selectStep}
             />
 
-            <div className="flex min-h-0 flex-col overflow-hidden rounded-[22px] border border-[#dfe8ff] bg-white/90 px-4 pb-2.5 pt-4 shadow-[0_18px_42px_rgba(53,85,176,0.08)]">
+            <div className={cn(
+              "flex min-h-0 flex-col overflow-hidden",
+              embedded
+                ? "rounded-none border-0 bg-transparent px-0 pb-0 pt-1 shadow-none"
+                : "rounded-[22px] border border-[#dfe8ff] bg-white/90 px-4 pb-2.5 pt-4 shadow-[0_18px_42px_rgba(53,85,176,0.08)]",
+            )}>
               {createdUsername ? (
                 <div className="flex h-full flex-col justify-center">
                   <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#e9f1ff] text-[#2759e7]">
@@ -429,7 +451,7 @@ export default function SignupWizard() {
                     <h2 className="text-[26px] font-extrabold tracking-[-0.05em] text-[#1d2e52]">
                     Hesabınız hazır
                   </h2>
-                    <p className="mt-1.5 max-w-[320px] text-[12px] leading-5 text-[#607190]">
+                    <p className="mt-1.5 max-w-[320px] text-xs leading-5 text-slate-600">
                     Kayıt tamamlandı. Giriş ekranında kullanıcı adı olarak e-posta adresinizi
                     kullanabilirsiniz.
                   </p>
@@ -441,12 +463,22 @@ export default function SignupWizard() {
                     <p className="mt-1.5 text-[11px] leading-4 text-[#667792]">{accountSummary}</p>
                   </div>
                   <div className="mt-6 flex flex-wrap gap-3">
-                    <Link
-                      href="/login"
-                      className="inline-flex h-8 items-center justify-center rounded-xl bg-[#2759e7] px-3.5 text-[12px] font-bold text-white shadow-[0_14px_32px_rgba(39,89,231,0.28)]"
-                    >
-                      Giriş Yap
-                    </Link>
+                    {onRequestLogin ? (
+                      <button
+                        type="button"
+                        onClick={onRequestLogin}
+                        className="inline-flex h-8 items-center justify-center rounded-xl bg-[#2759e7] px-3.5 text-[12px] font-bold text-white shadow-[0_14px_32px_rgba(39,89,231,0.28)]"
+                      >
+                        Giriş Yap
+                      </button>
+                    ) : (
+                      <Link
+                        href="/login"
+                        className="inline-flex h-8 items-center justify-center rounded-xl bg-[#2759e7] px-3.5 text-[12px] font-bold text-white shadow-[0_14px_32px_rgba(39,89,231,0.28)]"
+                      >
+                        Giriş Yap
+                      </Link>
+                    )}
                     <Link
                       href="/"
                       className="inline-flex h-8 items-center justify-center rounded-xl border border-[#d7e3ff] px-3.5 text-[12px] font-semibold text-[#2b467e]"
@@ -466,27 +498,25 @@ export default function SignupWizard() {
                       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                       className="flex min-h-0 flex-col"
                     >
-                    <div className="mb-3">
-                    <h2 className="text-[24px] font-bold tracking-[-0.05em] text-[#1d2e52]">
-                      {step === 1
-                        ? "Hesap oluşturun"
-                        : step === 2
-                          ? "Amaç seçin"
-                        : step === 3
-                            ? "Bilgileri tamamlayın"
-                            : "Kaydı gözden geçirin"}
-                    </h2>
-                    <p className="mt-1 text-[11px] leading-4 text-[#667792]">
-                      {step === 1 &&
-                        "MediPlan'a hoş geldiniz. Temel hesap bilgilerinizi girerek başlayın."}
-                      {step === 2 &&
-                        "Sistemi hangi bağlamda kullanacağınızı seçin. Sonraki adımlar bu seçime göre şekillenir."}
-                      {step === 3 &&
-                        "Seçtiğiniz kullanım amacına göre gerekli alanları tamamlayın."}
-                      {step === 4 &&
-                        "Kayıt tamamlanmadan önce seçtiğiniz akışı ve hesap özetini kontrol edin."}
-                    </p>
-                  </div>
+                    {step > 1 && (
+                      <div className="mb-3">
+                        <h2 className="font-[var(--font-heading)] text-[24px] font-bold tracking-[-0.04em] text-slate-950">
+                          {step === 2
+                            ? "Amaç seçin"
+                            : step === 3
+                              ? "Bilgileri tamamlayın"
+                              : "Kaydı gözden geçirin"}
+                        </h2>
+                        <p className="mt-1.5 text-[13px] leading-5 text-slate-500">
+                          {step === 2 &&
+                            "Sistemi hangi bağlamda kullanacağınızı seçin. Sonraki adımlar bu seçime göre şekillenir."}
+                          {step === 3 &&
+                            "Seçtiğiniz kullanım amacına göre gerekli alanları tamamlayın."}
+                          {step === 4 &&
+                            "Kayıt tamamlanmadan önce seçtiğiniz akışı ve hesap özetini kontrol edin."}
+                        </p>
+                      </div>
+                    )}
 
                     <div className="min-h-0 flex-2 pr-0.5">
                     {step === 1 && (
@@ -496,7 +526,7 @@ export default function SignupWizard() {
                             value={form.fullName}
                             onChange={(event) => setField("fullName", event.target.value)}
                             placeholder="Adınızı ve soyadınızı girin"
-                            className="h-[36px] rounded-[12px] border-[#dfe7f7] pl-3 text-[12px]"
+                            className={cn(authFieldControlClass, "pl-12")}
                           />
                         </Field>
                         <Field label="E-posta" icon={Mail}>
@@ -505,7 +535,7 @@ export default function SignupWizard() {
                             value={form.email}
                             onChange={(event) => setField("email", event.target.value)}
                             placeholder="ornek@email.com"
-                            className="h-[36px] rounded-[12px] border-[#dfe7f7] pl-3 text-[12px]"
+                            className={cn(authFieldControlClass, "pl-12")}
                           />
                         </Field>
                         <Field label="Telefon Numarası (Opsiyonel)" icon={Phone}>
@@ -513,37 +543,41 @@ export default function SignupWizard() {
                             value={form.phone}
                             onChange={(event) => setField("phone", event.target.value)}
                             placeholder="+90 (5XX) XXX XX XX"
-                            className="h-[36px] rounded-[12px] border-[#dfe7f7] pl-3 text-[12px]"
+                            className={cn(authFieldControlClass, "pl-12")}
                           />
                         </Field>
-                        <Field label="Şifre" icon={Lock}>
-                          <PasswordInput
-                            value={form.password}
-                            onChange={(value) => setField("password", value)}
-                            visible={showPassword}
-                            onToggle={() => setShowPassword((current) => !current)}
-                            placeholder="En az 8 karakter"
-                          />
-                        </Field>
-                        {showPasswordHint ? (
-                          <p className="-mt-0.5 text-[10px] text-[#b24c4c]">
-                            Şifreniz en az 8 karakter içermelidir.
-                          </p>
-                        ) : null}
-                        <Field label="Şifre (Tekrar)" icon={Lock}>
-                          <PasswordInput
-                            value={form.confirmPassword}
-                            onChange={(value) => setField("confirmPassword", value)}
-                            visible={showConfirmPassword}
-                            onToggle={() => setShowConfirmPassword((current) => !current)}
-                            placeholder="Şifrenizi tekrar girin"
-                          />
-                        </Field>
+                        <div data-signup-password-row="true" className="grid grid-cols-2 gap-3">
+                          <div>
+                            <Field label="Şifre" icon={Lock}>
+                              <PasswordInput
+                                value={form.password}
+                                onChange={(value) => setField("password", value)}
+                                visible={showPassword}
+                                onToggle={() => setShowPassword((current) => !current)}
+                                placeholder="En az 8 karakter"
+                              />
+                            </Field>
+                            {showPasswordHint ? (
+                              <p className="mt-1 text-[10px] text-[#b24c4c]">
+                                Şifreniz en az 8 karakter içermelidir.
+                              </p>
+                            ) : null}
+                          </div>
+                          <Field label="Şifre (Tekrar)" icon={Lock}>
+                            <PasswordInput
+                              value={form.confirmPassword}
+                              onChange={(value) => setField("confirmPassword", value)}
+                              visible={showConfirmPassword}
+                              onToggle={() => setShowConfirmPassword((current) => !current)}
+                              placeholder="Tekrar girin"
+                            />
+                          </Field>
+                        </div>
                       </div>
                     )}
 
                     {step === 2 && (
-                      <div className="grid gap-3">
+                      <div className="grid gap-2.5">
                         {PURPOSE_CARDS.map((item) => {
                           const Icon = item.icon;
                           const active = form.purpose === item.id;
@@ -553,18 +587,18 @@ export default function SignupWizard() {
                               type="button"
                               onClick={() => setField("purpose", item.id)}
                               className={cn(
-                                "flex items-center gap-3 rounded-[16px] border p-3 text-left transition",
+                                "flex items-center gap-3 rounded-[12px] border p-3 text-left transition-all duration-200",
                                 active
-                                  ? "border-[#295ae7] bg-[#f5f8ff] shadow-[0_18px_36px_rgba(41,90,231,0.12)]"
-                                  : "border-[#e0e8f8] bg-white hover:border-[#bfd0ff]",
+                                  ? "border-[#4854f5] bg-[#f6f8ff] shadow-[0_14px_30px_rgba(72,84,245,0.14)]"
+                                  : "border-slate-200 bg-white hover:border-[#cfd7ff] hover:bg-slate-50",
                               )}
                             >
-                              <div className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[12px] bg-[#eef3ff] text-[#2859e7]">
+                              <div className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#e2e7ff] bg-[#f2f5ff] text-[#4854f5]">
                                 <Icon className="h-3.5 w-3.5" />
                               </div>
                               <div className="min-w-0">
-                                <div className="text-[13px] font-bold text-[#20325b]">{item.title}</div>
-                                <p className="mt-0.5 text-[11px] leading-4 text-[#677892]">
+                                <div className="text-sm font-semibold text-slate-950">{item.title}</div>
+                                <p className="mt-0.5 text-xs leading-5 text-slate-500">
                                   {item.description}
                                 </p>
                               </div>
@@ -575,13 +609,13 @@ export default function SignupWizard() {
                     )}
 
                     {step === 3 && form.purpose === "personal" && (
-                      <div className="grid gap-3">
+                      <div className="grid gap-2.5">
                         <Field label="Meslek / Görev" icon={BriefcaseBusiness}>
                           <Input
                             value={form.profession}
                             onChange={(event) => setField("profession", event.target.value)}
                             placeholder="Hemşire, doktor, tekniker..."
-                            className="h-[36px] rounded-[12px] border-[#dfe7f7] pl-3 text-[12px]"
+                            className={cn(authFieldControlClass, "pl-12")}
                           />
                         </Field>
                         <Field label="Çalışma Modeli" icon={Clock3}>
@@ -607,13 +641,13 @@ export default function SignupWizard() {
                     )}
 
                     {step === 3 && form.purpose === "manager" && (
-                      <div className="grid gap-3">
+                      <div className="grid gap-2.5">
                         <Field label="Kurum Adı" icon={Building2}>
                           <Input
                             value={form.organizationName}
                             onChange={(event) => setField("organizationName", event.target.value)}
                             placeholder="Ör. Gölhisar Devlet Hastanesi"
-                            className="h-[36px] rounded-[12px] border-[#dfe7f7] pl-3 text-[12px]"
+                            className={cn(authFieldControlClass, "pl-12")}
                           />
                         </Field>
                         <Field label="Birim Adı" icon={Users}>
@@ -621,7 +655,7 @@ export default function SignupWizard() {
                             value={form.unitName}
                             onChange={(event) => setField("unitName", event.target.value)}
                             placeholder="Ör. Ameliyathane"
-                            className="h-[36px] rounded-[12px] border-[#dfe7f7] pl-3 text-[12px]"
+                            className={cn(authFieldControlClass, "pl-12")}
                           />
                         </Field>
                         <Field label="Birim Türü" icon={BriefcaseBusiness}>
@@ -629,7 +663,7 @@ export default function SignupWizard() {
                             value={form.unitType}
                             onChange={(event) => setField("unitType", event.target.value)}
                             placeholder="Anestezi / Acil / Yoğun Bakım"
-                            className="h-[36px] rounded-[12px] border-[#dfe7f7] pl-3 text-[12px]"
+                            className={cn(authFieldControlClass, "pl-12")}
                           />
                         </Field>
                         <Field label="Çalışma Modeli" icon={CalendarClock}>
@@ -647,16 +681,16 @@ export default function SignupWizard() {
                     )}
 
                     {step === 3 && form.purpose === "invite" && (
-                      <div className="grid gap-3">
+                      <div className="grid gap-2.5">
                         <Field label="Davet Kodu" icon={Users}>
                           <Input
                             value={form.inviteCode}
                             onChange={(event) => setField("inviteCode", event.target.value)}
                             placeholder="Ör. MEDI-2026-ACIL"
-                            className="h-[36px] rounded-[12px] border-[#dfe7f7] pl-3 text-[12px]"
+                            className={cn(authFieldControlClass, "pl-12")}
                           />
                         </Field>
-                        <div className="rounded-[12px] border border-[#dce8ff] bg-[#f8fbff] p-3 text-[11px] leading-4 text-[#5e6f90]">
+                        <div className="rounded-[12px] border border-slate-200 bg-[#f6f8ff] p-3 text-xs leading-5 text-slate-600">
                           Davet kodu ile mevcut birime çalışan olarak katılırsınız. Yetkileriniz
                           davet yapısına göre tanımlanır.
                         </div>
@@ -665,17 +699,17 @@ export default function SignupWizard() {
 
                     {step === 4 && (
                       <div className="space-y-4">
-                        <div className="rounded-[14px] border border-[#dce6ff] bg-[#f8fbff] p-3">
-                          <div className="text-xs font-semibold text-[#6c7a95]">Seçilen akış</div>
-                          <div className="mt-1 text-[14px] font-bold text-[#20325b]">
+                        <div className="rounded-[12px] border border-slate-200 bg-[#f6f8ff] p-3">
+                          <div className="text-xs font-semibold text-slate-500">Seçilen akış</div>
+                          <div className="mt-1 text-sm font-semibold text-slate-950">
                             {PURPOSE_CARDS.find((item) => item.id === form.purpose)?.title ?? "—"}
                           </div>
-                          <p className="mt-1.5 text-[11px] leading-4 text-[#607190]">{accountSummary}</p>
+                          <p className="mt-1.5 text-xs leading-5 text-slate-600">{accountSummary}</p>
                         </div>
 
-                        <div className="rounded-[14px] border border-[#e1e9ff] bg-white p-3">
-                          <div className="mb-2 text-xs font-semibold text-[#6c7a95]">Hesap özeti</div>
-                            <dl className="space-y-2 text-[12px] text-[#435473]">
+                        <div className="rounded-[12px] border border-slate-200 bg-white p-3 shadow-sm">
+                          <div className="mb-2 text-xs font-semibold text-slate-500">Hesap özeti</div>
+                            <dl className="space-y-2 text-xs text-slate-600">
                             <Row label="Ad Soyad" value={form.fullName} />
                             <Row label="E-posta" value={form.email} />
                             <Row label="Telefon" value={form.phone || "Belirtilmedi"} />
@@ -710,21 +744,27 @@ export default function SignupWizard() {
                     </p>
                   ) : null}
 
-                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#eef2ff] pt-1.5">
-                    <div className="text-[11px] text-[#74839d]">
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-3">
+                    <div className="text-[13px] text-slate-500">
                       Zaten hesabınız var mı?{" "}
-                      <Link href="/login" className="font-semibold text-[#295ae7]">
-                        Giriş Yap
-                      </Link>
+                      {onRequestLogin ? (
+                        <button type="button" onClick={onRequestLogin} className="font-semibold text-[#4854f5] hover:underline">
+                          Giriş Yap
+                        </button>
+                      ) : (
+                        <Link href="/login" className="font-semibold text-[#4854f5] hover:underline">
+                          Giriş Yap
+                        </Link>
+                      )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       {step > 1 && step < 4 && (
                         <Button
                           type="button"
                           variant="outline"
                           onClick={prevStep}
-                          className="h-8 rounded-[10px] border-[#d9e4ff] px-3 text-[12px] text-[#355287]"
+                          className="h-10 rounded-[10px] border-slate-200 px-4 text-sm font-semibold text-slate-600"
                         >
                           Geri
                         </Button>
@@ -735,7 +775,7 @@ export default function SignupWizard() {
                           type="button"
                           onClick={nextStep}
                           disabled={!canProceedStep1}
-                          className="h-8 rounded-[10px] bg-[#295ae7] px-3 text-[12px] font-bold"
+                          className="h-10 rounded-[10px] bg-[#4854f5] px-4 text-sm font-semibold shadow-[0_10px_20px_rgba(72,84,245,0.18)] hover:bg-[#3c47df]"
                         >
                           Devam Et
                           <ArrowRight className="ml-2 h-4 w-4" />
@@ -747,7 +787,7 @@ export default function SignupWizard() {
                           type="button"
                           onClick={nextStep}
                           disabled={!canProceedStep2}
-                          className="h-8 rounded-[10px] bg-[#295ae7] px-3 text-[12px] font-bold"
+                          className="h-10 rounded-[10px] bg-[#4854f5] px-4 text-sm font-semibold shadow-[0_10px_20px_rgba(72,84,245,0.18)] hover:bg-[#3c47df]"
                         >
                           Devam Et
                           <ArrowRight className="ml-2 h-4 w-4" />
@@ -759,7 +799,7 @@ export default function SignupWizard() {
                           type="button"
                           onClick={nextStep}
                           disabled={!canProceedStep3}
-                          className="h-8 rounded-[10px] bg-[#295ae7] px-3 text-[12px] font-bold"
+                          className="h-10 rounded-[10px] bg-[#4854f5] px-4 text-sm font-semibold shadow-[0_10px_20px_rgba(72,84,245,0.18)] hover:bg-[#3c47df]"
                         >
                           Özeti Gör
                           <ArrowRight className="ml-2 h-4 w-4" />
@@ -770,7 +810,7 @@ export default function SignupWizard() {
                         <Button
                           type="submit"
                           disabled={submitting}
-                          className="h-8 rounded-[10px] bg-[#295ae7] px-3 text-[12px] font-bold"
+                          className="h-10 rounded-[10px] bg-[#4854f5] px-4 text-sm font-semibold shadow-[0_10px_20px_rgba(72,84,245,0.18)] hover:bg-[#3c47df]"
                         >
                           {submitting ? "Kaydediliyor..." : "Kayıt Ol"}
                         </Button>
@@ -781,7 +821,7 @@ export default function SignupWizard() {
               )}
             </div>
 
-            <div className="mt-3 grid grid-cols-3 gap-2 rounded-[18px] border border-[#e6ecfb] bg-white/82 px-3 py-2.5">
+            {!embedded && <div className="mt-3 grid grid-cols-3 gap-2 rounded-[18px] border border-[#e6ecfb] bg-white/82 px-3 py-2.5">
               {FOOTER_FEATURES.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -795,7 +835,7 @@ export default function SignupWizard() {
                   </div>
                 );
               })}
-            </div>
+            </div>}
 
               </section>
             </section>
@@ -810,89 +850,33 @@ function SignupStepper({
   currentStep,
   completed,
   maxReachableStep,
-  onStepSelect,
 }: {
   currentStep: Step;
   completed: boolean;
   maxReachableStep: Step;
   onStepSelect: (step: Step) => void;
 }) {
+  const progressValue = completed ? 100 : (currentStep / STEPS.length) * 100;
+  const currentLabel = completed
+    ? "Kayıt tamamlandı"
+    : STEPS.find((item) => item.id === currentStep)?.label ?? "";
+  const reachableLabel = STEPS.find((item) => item.id === maxReachableStep)?.label ?? "";
+
   return (
-    <nav aria-label="Kayıt adımları" className="relative mb-3 w-full px-0 py-2">
-      <div className="relative grid grid-cols-4 items-start" role="list">
-        {STEPS.map((item, index) => {
-          const Icon = item.icon;
-          const isCompleted = completed || item.id < currentStep;
-          const isActive = !completed && item.id === currentStep;
-          const isLit = isActive || isCompleted;
-          const isReachable = completed || item.id <= maxReachableStep;
-          const statusLabel = isCompleted ? "Tamamlandı" : isActive ? "Aktif" : isReachable ? "Hazır" : "Kilitli";
-
-          return (
-            <div key={item.id} className="relative flex flex-col items-center" role="listitem">
-              {index !== STEPS.length - 1 && (
-                <div className="absolute left-1/2 top-[18px] h-[2px] w-full px-6">
-                  <div className="relative h-full overflow-hidden rounded-full bg-blue-100">
-                    <div
-                      className={cn(
-                        "absolute inset-y-0 left-0 w-full origin-left rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-blue-400 shadow-[0_0_12px_rgba(37,99,235,0.28)] transition-transform duration-700 ease-out",
-                        completed || item.id < currentStep ? "scale-x-100" : "scale-x-0",
-                      )}
-                    />
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                aria-current={isActive ? "step" : undefined}
-                aria-label={`${item.label}: ${statusLabel}`}
-                disabled={!isReachable}
-                onClick={() => onStepSelect(item.id)}
-                className={cn(
-                  "group relative z-10 flex h-9 w-9 items-center justify-center rounded-full border outline-none transition-all duration-300",
-                  isActive
-                    ? "scale-105 border-blue-400 bg-blue-600 text-white shadow-[0_10px_24px_rgba(37,99,235,0.30)]"
-                    : isCompleted
-                      ? "border-blue-200 bg-blue-50 text-blue-600 shadow-[0_8px_20px_rgba(59,130,246,0.12)] hover:-translate-y-0.5 hover:border-blue-300"
-                      : isReachable
-                        ? "border-blue-100 bg-white text-blue-500 shadow-[0_8px_20px_rgba(59,130,246,0.10)] hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-50"
-                        : "cursor-not-allowed border-slate-100 bg-white/70 text-slate-300 shadow-[0_8px_18px_rgba(148,163,184,0.08)]",
-                  isReachable &&
-                    "focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-white",
-                )}
-              >
-                <div
-                  className={cn(
-                    "flex h-7 w-7 items-center justify-center rounded-full",
-                      isActive
-                        ? "bg-white text-blue-600"
-                        : isCompleted
-                          ? "bg-blue-600 text-white"
-                          : "bg-blue-50",
-                    )}
-                  >
-                    {isCompleted ? <Check className="h-3.5 w-3.5" /> : <Icon className="h-3.5 w-3.5" />}
-                  </div>
-
-                {isActive && (
-                  <div className="absolute -bottom-2 h-0 w-0 border-x-[5px] border-t-[7px] border-x-transparent border-t-blue-600" />
-                )}
-              </button>
-
-              <div className="mt-3 text-center">
-                <div
-                  className={cn(
-                    "text-[9px] font-semibold leading-3",
-                    isLit ? "text-blue-800" : "text-slate-500",
-                  )}
-                >
-                  {item.label}
-                </div>
-              </div>
-            </div>
-          );
-        })}
+    <nav aria-label="Kayıt adımları" className="relative mb-3 w-full px-0 py-1.5">
+      <div
+        role="progressbar"
+        aria-label="Kayıt ilerlemesi"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progressValue)}
+        aria-valuetext={`${currentLabel}. Ulaşılabilir son adım: ${reachableLabel}`}
+        className="relative h-[3px] w-full overflow-hidden rounded-full bg-slate-100"
+      >
+        <div
+          className="h-full rounded-full bg-[#4854f5] shadow-[0_0_12px_rgba(72,84,245,0.24)] transition-[width] duration-500 ease-out"
+          style={{ width: `${progressValue}%` }}
+        />
       </div>
     </nav>
   );
@@ -918,12 +902,12 @@ function PasswordInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="h-[36px] rounded-[12px] border-[#dfe7f7] pl-3 pr-10 text-[12px]"
+        className={cn(authFieldControlClass, "pl-12 pr-10")}
       />
       <button
         type="button"
         onClick={onToggle}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8c99b0]"
+        className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md text-slate-400 transition hover:text-[#4854f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4854f5]/30"
         aria-label={visible ? "Şifreyi gizle" : "Şifreyi göster"}
       >
         {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -945,7 +929,7 @@ function SelectField({
     <select
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="h-[36px] w-full rounded-[12px] border border-[#dfe7f7] bg-white px-3 text-[12px] text-[#24365b] outline-none"
+      className={cn(authFieldControlClass, "w-full pl-12 pr-3 outline-none")}
     >
       {options.map((option) => (
         <option key={option}>{option}</option>
@@ -964,23 +948,26 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[28px_1fr] items-start gap-1.5">
-      <div className="flex h-[28px] w-[28px] translate-y-[23px] items-center justify-center rounded-[10px] border border-[#e2e9fb] bg-[#f7faff] text-[#295ae7]">
-        <Icon className="h-3.5 w-3.5" />
-      </div>
-      <div className="space-y-1.5">
-        <label className="text-[12px] font-semibold text-[#31456e]">{label}</label>
-        {children}
-      </div>
+    <div className="space-y-1.5">
+      <Label className="block text-sm font-semibold text-slate-900">
+        <span>{label}</span>
+        <div className="relative mt-1.5">
+          <Icon
+            data-signup-field-icon="inside"
+            className="pointer-events-none absolute left-4 top-1/2 z-10 h-[18px] w-[18px] -translate-y-1/2 text-slate-400"
+          />
+          {children}
+        </div>
+      </Label>
     </div>
   );
 }
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-[12px] border border-[#edf2ff] bg-[#fbfcff] px-3 py-2">
-      <dt className="text-[11px] font-medium text-[#6d7f9f]">{label}</dt>
-      <dd className="text-right text-[11px] font-semibold text-[#20325b]">{value}</dd>
+    <div className="flex items-center justify-between gap-3 rounded-[10px] border border-slate-200 bg-slate-50/70 px-3 py-2">
+      <dt className="text-xs font-medium text-slate-500">{label}</dt>
+      <dd className="text-right text-xs font-semibold text-slate-900">{value}</dd>
     </div>
   );
 }

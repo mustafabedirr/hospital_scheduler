@@ -19,8 +19,8 @@ const STAFF_ALLOWED_PREFIXES = ["/dashboard", "/calendar", "/shift-market"];
 
 const titleByPath: Record<string, { title: string; subtitle: string }> = {
   "/dashboard": {
-    title: "Kontrol Paneli",
-    subtitle: "Günün kritik metrikleri ve hızlı erişim alanı",
+    title: "Admin Dashboard",
+    subtitle: "Vardiya kapasitesi, uygunluk skoru ve ekip yoğunluğunu aynı klinik operasyon dilinde izleyin.",
   },
   // Other paths don't display the topbar according to user request, 
   // but keeping structure extensible.
@@ -243,6 +243,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div
+      className="mediplan-app-shell"
+      data-testid="mediplan-app-shell"
       style={{
         display: "flex",
         height: "100vh",
@@ -259,6 +261,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* ── MAIN CONTENT ── */}
       <div
+        className="mediplan-main-frame"
+        data-testid="mediplan-main-frame"
         style={{
           display: "flex",
           flex: 1,
@@ -266,35 +270,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           minWidth: 0,
           minHeight: 0,
           overflow: "hidden",
-          ...(isDashboard
-            ? {
-                height: "calc(100vh - 24px)",
-                margin: "12px 12px 12px 0",
-              }
-            : {}),
+          height: "calc(100vh - 24px)",
+          margin: "12px 12px 12px 0",
         }}
       >
         {shouldShowTopbar && pageInfo && (
           <Topbar title={pageInfo.title} subtitle={pageInfo.subtitle} />
         )}
-        <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>{children}</div>
+        <div
+          className="mediplan-content-viewport"
+          data-testid="mediplan-content-viewport"
+          style={{ flex: 1, minHeight: 0, overflow: "hidden" }}
+        >
+          {children}
+        </div>
       </div>
 
       {isDashboard && (
         <div
           className={`dashboard-loading-overlay${showDashboardLoading ? " is-visible" : ""}`}
+          aria-label="Dashboard yükleniyor"
           aria-hidden={!showDashboardLoading}
         >
           <div className="dashboard-loading-card">
             <div className="dashboard-loading-brand">
-              <img src="/icons/medishift-brand.png" alt="MediShift" />
+              <img src="/icons/medishift-brand.png" alt="MediPlan" />
               <span>MediPlan</span>
             </div>
             <div className="dashboard-loading-title">Yükleniyor...</div>
             <p className="dashboard-loading-copy">
               Vardiya özeti, ekip metrikleri ve takvim verileri güvenli biçimde yükleniyor
             </p>
-            <div className="dashboard-loading-progress">
+            <div data-testid="dashboard-loading-progress" className="dashboard-loading-progress">
               <span />
             </div>
             <div className="dashboard-loading-meta">Operasyon verileri senkronize ediliyor</div>
@@ -477,11 +484,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div
         className={`logout-loading-overlay${showLogoutLoading ? " is-visible" : ""}`}
+        aria-label="Oturum kapatılıyor"
         aria-hidden={!showLogoutLoading}
       >
         <div className="logout-loading-card">
           <div className="logout-loading-icon">
-            <img src="/icons/medishift-brand.png" alt="MediShift" />
+            <img src="/icons/medishift-brand.png" alt="MediPlan" />
           </div>
           <div className="logout-loading-title">Çıkış yapılıyor...</div>
           <p className="logout-loading-copy">

@@ -12,6 +12,7 @@ import {
   ChevronRight,
   CircleAlert,
   Download,
+  GripVertical,
   Hospital,
   Info,
   Plus,
@@ -33,6 +34,7 @@ import type {
   EventSourceFuncArg,
 } from "@fullcalendar/core";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ApiError, apiClient } from "@/lib/api";
 import styles from "./calendar-board.module.css";
 
@@ -105,6 +107,12 @@ type MoveAssignmentResponse = {
   success: boolean;
   message?: string;
   error?: string;
+};
+
+type CalendarToastMessage = {
+  id: string;
+  variant: "success" | "destructive" | "warning";
+  message: string;
 };
 
 type ScopeType = "all" | "department" | "staff" | "my";
@@ -203,6 +211,8 @@ export function CalendarBoard() {
   const [isScopeDropdownOpen, setIsScopeDropdownOpen] = useState(false);
   const [isDepartmentDropdownOpen, setIsDepartmentDropdownOpen] = useState(false);
   const [isStaffDropdownOpen, setIsStaffDropdownOpen] = useState(false);
+  const [showScrollHint, setShowScrollHint] = useState(true);
+  const [calendarToast, setCalendarToast] = useState<CalendarToastMessage | null>(null);
 
   const [dragGhost, setDragGhost] = useState<DragGhostState>({
     visible: false,
@@ -231,7 +241,7 @@ export function CalendarBoard() {
       return { x: 0, y: 0 };
     }
 
-    const ghostWidth = 220;
+    const ghostWidth = 280;
     const ghostHeight = 96;
     const padding = 12;
     const viewportWidth = typeof window !== "undefined" ? window.innerWidth : 0;
@@ -264,6 +274,7 @@ export function CalendarBoard() {
     departments.find((department) => String(department.id) === selectedDepartment) ?? null;
   const selectedStaffOption =
     availableStaff.find((item) => String(item.id) === selectedStaff) ?? null;
+  const calendarToastMessages: CalendarToastMessage[] = calendarToast ? [calendarToast] : [];
 
   const selectCalendarMonth = useCallback((date: Date) => {
     calendarRef.current?.getApi().gotoDate(date);
@@ -340,6 +351,23 @@ export function CalendarBoard() {
       if (animationFrameId !== null) {
         window.cancelAnimationFrame(animationFrameId);
       }
+    };
+  }, []);
+
+  useEffect(() => {
+    const frame = calendarFrameRef.current;
+    if (!frame) {
+      return undefined;
+    }
+
+    const handleFrameScroll = () => {
+      setShowScrollHint(false);
+    };
+
+    frame.addEventListener("scroll", handleFrameScroll, true);
+
+    return () => {
+      frame.removeEventListener("scroll", handleFrameScroll, true);
     };
   }, []);
 
@@ -557,6 +585,22 @@ export function CalendarBoard() {
     refetchCalendar();
   }, [scope, selectedDepartment, selectedStaff, refetchCalendar]);
 
+  useEffect(() => {
+    setShowScrollHint(true);
+  }, [calendarDate, scope, selectedDepartment, selectedStaff]);
+
+  useEffect(() => {
+    if (!calendarToast) {
+      return undefined;
+    }
+
+    const timeout = window.setTimeout(() => {
+      setCalendarToast(null);
+    }, 4200);
+
+    return () => window.clearTimeout(timeout);
+  }, [calendarToast]);
+
   const fetchEvents = useCallback(
     async (
       fetchInfo: EventSourceFuncArg,
@@ -604,11 +648,20 @@ export function CalendarBoard() {
 
         setConfirmState(null);
         setErrorMessage(null);
+        setCalendarToast({
+          id: `calendar-move-${Date.now()}`,
+          variant: "success",
+          message: response.message || "Vardiya işlemi tamamlandı.",
+        });
         refetchCalendar();
       } catch (error) {
         revert();
         setConfirmState(null);
-        setErrorMessage(extractErrorMessage(error));
+        setCalendarToast({
+          id: `calendar-move-error-${Date.now()}`,
+          variant: "destructive",
+          message: extractErrorMessage(error),
+        });
       } finally {
         setIsSubmittingMove(false);
       }
@@ -1147,13 +1200,18 @@ export function CalendarBoard() {
             </div>
           </div>
 
-          <div ref={calendarFrameRef} className={styles.calendarFrame}>
+          <div
+            ref={calendarFrameRef}
+            className={styles.calendarFrame}
+            onScroll={() => setShowScrollHint(false)}
+          >
             <FullCalendar
               ref={calendarRef}
               plugins={[dayGridPlugin, interactionPlugin]}
               locale={trLocale}
               initialView="dayGridMonth"
               height="100%"
+              expandRows
               fixedWeekCount={false}
               dayMaxEventRows={4}
               headerToolbar={false}
@@ -1176,23 +1234,71 @@ export function CalendarBoard() {
               eventDrop={handleEventDrop}
               eventDragStart={handleEventDragStart}
               eventDragStop={handleEventDragStop}
+              fixedMirrorParent={isClient ? document.body : undefined}
             />
+            {showScrollHint ? (
+              <div
+                className={`${styles.calendarScrollHint} calendar-scroll-hint`}
+                aria-label="Takvim kaydırılabilir"
+                role="img"
+              >
+                <ChevronDown size={16} aria-hidden="true" />
+              </div>
+            ) : null}
           </div>
         </div>
       </div>
 
-      {dragGhost.visible ? (
-        <div
-          className={styles.dragGhost}
-          style={{
-            transform: `translate(${ghostPosition.x}px, ${ghostPosition.y}px)`,
-          }}
-        >
-          <strong>{dragGhost.staffName}</strong>
-          <span>{dragGhost.shiftType}</span>
-          <small>{formatDateLabel(dragGhost.sourceDate)}</small>
-        </div>
-      ) : null}
+      {isClient && calendarToastMessages.length > 0
+        ? createPortal(
+            <div
+              data-testid="calendar-toast-region"
+              className="pointer-events-none fixed left-1/2 top-6 z-[10000] grid max-w-[calc(100vw-32px)] -translate-x-1/2 gap-2"
+            >
+              {calendarToastMessages.map((toast) => {
+                const Icon =
+                  toast.variant === "success" ? Check : toast.variant === "warning" ? Info : X;
+                return (
+                  <Alert
+                    key={toast.id}
+                    variant={toast.variant}
+                    className={`${styles.calendarToastAlert} auto-toast-alert pointer-events-auto w-fit max-w-[calc(100vw-32px)] whitespace-nowrap shadow-lg`}
+                  >
+                    <Icon className="size-4" />
+                    <AlertDescription>{toast.message}</AlertDescription>
+                  </Alert>
+                );
+              })}
+            </div>,
+            document.body
+          )
+        : null}
+
+      {isClient && dragGhost.visible
+        ? createPortal(
+            <div
+              className={styles.dragGhost}
+              role="status"
+              aria-live="polite"
+              style={{
+                transform: `translate(${ghostPosition.x}px, ${ghostPosition.y}px)`,
+              }}
+            >
+              <div className={styles.dragGhostHeader}>
+                <span className={styles.dragGhostHandle} aria-hidden="true">
+                  <GripVertical size={14} />
+                </span>
+                <span>Vardiya taşınıyor</span>
+              </div>
+              <strong>{dragGhost.staffName}</strong>
+              <div className={styles.dragGhostMeta}>
+                <span>{dragGhost.shiftType}</span>
+                <small>{formatDateLabel(dragGhost.sourceDate)}</small>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
 
       {isClient && confirmState
         ? createPortal(
@@ -1344,13 +1450,13 @@ export function CalendarBoard() {
                   )}
                 </div>
 
-                <div className={styles.modalInfo}>
+                <Alert variant="default" className={styles.modalInfo}>
                   <Info size={18} />
-                  <span>
+                  <AlertDescription>
                     Onayladıktan sonra vardiya değişikliği ilgili personele ve
                     yöneticilere bildirilir.
-                  </span>
-                </div>
+                  </AlertDescription>
+                </Alert>
 
                 <div className={styles.modalActions}>
                   <button

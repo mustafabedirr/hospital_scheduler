@@ -23,8 +23,12 @@ class LoginView(APIView):
     def post(self, request):
         serializer = LoginSerializer(data=request.data or {})
         serializer.is_valid(raise_exception=True)
-        username = serializer.validated_data["username"]
+        username = serializer.validated_data["username"].strip()
         password = serializer.validated_data["password"]
+        if "@" in username:
+            email_user = User.objects.filter(email__iexact=username).only("username").first()
+            if email_user:
+                username = email_user.get_username()
         user = authenticate(request=request, username=username, password=password)
         if not user:
             return Response(
