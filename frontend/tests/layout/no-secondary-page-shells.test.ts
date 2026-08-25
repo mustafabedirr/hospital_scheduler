@@ -53,8 +53,15 @@ describe("authenticated page roots", () => {
     expect(approvalsPage).toContain("<colgroup>");
     expect(approvalsPage).toContain("NotePopover");
     expect(approvalsPage).toContain('aria-label="Notu görüntüle"');
+    expect(approvalsPage).toContain('unavailable: "Uygunsuz"');
+    expect(approvalsPage).not.toContain('unavailable: "Uygun değil"');
     expect(approvalsPage).not.toContain('preferred_off: "Çalışmak istemiyor"');
     expect(approvalsPage).toContain('row.requestType !== "preferred_off"');
+    expect(approvalsPage).toContain("handleArchiveRequest");
+    expect(approvalsPage).toContain("handleReconsiderRequest");
+    expect(approvalsPage).toContain("handleDeleteRequest");
+    expect(approvalsPage).toContain('apiClient.patch<ApprovalRow>');
+    expect(approvalsPage).toContain('apiClient.delete(`/availability-requests/${id}/`)');
     expect(approvalsPage).not.toContain("İşlem tamamlandı");
     expect(approvalsPage).not.toContain("Tamamlandı");
     expect(approvalsPage).toContain("ApprovalActionCell");

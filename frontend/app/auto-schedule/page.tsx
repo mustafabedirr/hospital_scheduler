@@ -7,8 +7,11 @@ import {
   Check,
   ChevronDown,
   Clock,
+  ClipboardList,
   Copy,
+  History,
   Info,
+  Layers3,
   MoreVertical,
   Pencil,
   Play,
@@ -20,6 +23,8 @@ import {
   X,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { apiClient } from "@/lib/api";
 
@@ -249,7 +254,6 @@ function TooltipBadge({ text, label = text, title = "Bilgilendirme" }: { text: s
 
 export default function AutoSchedulePage() {
   const today = useMemo(() => new Date(), []);
-  const departmentSelectRef = useRef<HTMLSelectElement | null>(null);
   const startDateInputRef = useRef<HTMLInputElement | null>(null);
   const endDateInputRef = useRef<HTMLInputElement | null>(null);
   const [startDate, setStartDate] = useState(isoDate(today));
@@ -259,6 +263,7 @@ export default function AutoSchedulePage() {
 
   const [departments, setDepartments] = useState<Department[]>([]);
   const [departmentId, setDepartmentId] = useState<number | null>(null);
+  const [departmentPopoverOpen, setDepartmentPopoverOpen] = useState(false);
 
   const [rows, setRows] = useState<PreviewAssignment[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -641,14 +646,13 @@ export default function AutoSchedulePage() {
           }
 
           .auto-panel-action:hover:not(:disabled) {
-            transform: translateY(-1px);
             filter: brightness(1.02);
             border-color: #8ea8ff !important;
-            box-shadow: 0 14px 30px rgba(37, 86, 232, 0.16) !important;
+            box-shadow: 0 0 0 3px rgba(37, 86, 232, 0.1) !important;
           }
 
           .auto-panel-action:active:not(:disabled) {
-            transform: translateY(0) scale(0.975);
+            transform: none;
           }
 
           .auto-panel-action:disabled {
@@ -665,14 +669,13 @@ export default function AutoSchedulePage() {
           }
 
           .auto-list-control:hover:not(:has(:disabled)) {
-            transform: translateY(-1px);
             border-color: #9db5ff !important;
             background: #fbfdff !important;
-            box-shadow: 0 12px 24px rgba(37, 86, 232, 0.12);
+            box-shadow: 0 0 0 3px rgba(49, 87, 232, 0.08);
           }
 
           .auto-list-control:active:not(:has(:disabled)) {
-            transform: translateY(0) scale(0.992);
+            transform: none;
           }
 
           .auto-list-icon-button {
@@ -683,13 +686,12 @@ export default function AutoSchedulePage() {
           }
 
           .auto-list-icon-button:hover:not(:disabled) {
-            transform: translateY(-1px);
             background: #eef4ff !important;
             color: #2456e8 !important;
           }
 
           .auto-list-icon-button:active:not(:disabled) {
-            transform: scale(0.92);
+            transform: none;
           }
 
           .auto-spin-icon {
@@ -818,17 +820,6 @@ export default function AutoSchedulePage() {
       }}
     />
     <main data-graphic-language="shadcn-ops" style={styles.main}>
-      <header className="mb-5 flex shrink-0 items-start justify-between gap-4 max-md:flex-col">
-        <div className="min-w-0">
-          <h1 className="font-heading text-[26px] font-extrabold leading-tight tracking-normal text-slate-950">
-            Otomatik Liste
-          </h1>
-          <p className="mt-1 text-[15px] font-semibold leading-6 text-slate-500">
-            Birim, tarih aralığı ve planlama kurallarına göre vardiya taslağı üretin.
-          </p>
-        </div>
-      </header>
-
       {toastMessages.length > 0
         ? createPortal(
             <div
@@ -859,7 +850,7 @@ export default function AutoSchedulePage() {
           <section style={styles.panel}>
             <div style={styles.cardTitleRow}>
               <span style={styles.cardTitleIcon}>
-                <Copy size={15} />
+                <ClipboardList size={15} />
               </span>
               <h2 style={styles.panelTitle}>Liste Oluştur</h2>
               <TooltipBadge
@@ -871,36 +862,65 @@ export default function AutoSchedulePage() {
 
             <label style={styles.fieldLabel}>
               <span>Birim</span>
-              <span className="auto-list-control" style={styles.selectShell}>
-                <select
-                  ref={departmentSelectRef}
-                  style={styles.selectInput}
-                  value={departmentId ?? ""}
-                  onChange={(event) => setDepartmentId(Number(event.target.value))}
-                  disabled={loadingDepartments || departments.length === 0}
+              <Popover open={departmentPopoverOpen} onOpenChange={setDepartmentPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="auto-list-control"
+                    style={styles.departmentTrigger}
+                    disabled={loadingDepartments || departments.length === 0}
+                    aria-label={`Birim seç: ${selectedDepartment?.name ?? "Birim seçin"}`}
+                  >
+                    <span style={styles.departmentTriggerText}>
+                      {selectedDepartment?.name ?? "Birim seçin"}
+                    </span>
+                    <ChevronDown
+                      size={17}
+                      style={{
+                        transform: departmentPopoverOpen ? "rotate(180deg)" : "rotate(0deg)",
+                        transition: "transform 150ms ease",
+                      }}
+                    />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  data-testid="department-popover-content"
+                  align="start"
+                  sideOffset={6}
+                  className="w-[var(--radix-popover-trigger-width)] rounded-lg border-slate-200 bg-white p-1 shadow-lg"
                 >
-                  <option value="">Birim seçin</option>
-                  {departments.map((department) => (
-                    <option key={department.id} value={department.id}>
-                      {department.name}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className="auto-list-icon-button"
-                  style={styles.inputIconButton}
-                  onClick={() => {
-                    if (departmentSelectRef.current) {
-                      openNativePicker(departmentSelectRef.current);
-                    }
-                  }}
-                  disabled={loadingDepartments || departments.length === 0}
-                  aria-label="Birim seçeneklerini aç"
-                >
-                  <ChevronDown size={17} />
-                </button>
-              </span>
+                  <div role="listbox" aria-label="Birimler" style={styles.departmentOptions}>
+                    {departments.map((department) => {
+                      const selected = department.id === departmentId;
+
+                      return (
+                        <button
+                          key={department.id}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          className="auto-department-option"
+                          style={{
+                            ...styles.departmentOption,
+                            ...(selected ? styles.departmentOptionActive : {}),
+                          }}
+                          onClick={() => {
+                            setDepartmentId(department.id);
+                            setDepartmentPopoverOpen(false);
+                          }}
+                        >
+                          <span style={styles.departmentOptionText}>
+                            <strong>{department.name}</strong>
+                            <small>{department.code}</small>
+                          </span>
+                          {selected ? <Check size={15} /> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </PopoverContent>
+              </Popover>
             </label>
 
             <div style={styles.dateGrid}>
@@ -1000,7 +1020,7 @@ export default function AutoSchedulePage() {
               <div>
                 <div style={styles.cardTitleRow}>
                   <span style={styles.cardTitleIcon}>
-                    <Copy size={15} />
+                    <Layers3 size={15} />
                   </span>
                   <h2 style={styles.panelTitle}>Vardiya Tipleri</h2>
                   <TooltipBadge text="Bu birim için tanımlı vardiya tipleri ve saat aralıkları." label="Vardiya tipi açıklaması" title="Vardiya rehberi" />
@@ -1075,9 +1095,21 @@ export default function AutoSchedulePage() {
                                   return null;
                                 }
 
+                                const menuWidth = 148;
+                                const menuHeight = 124;
+                                const viewportPadding = 12;
+                                const preferredTop = rect.bottom + 8;
+                                const top =
+                                  preferredTop + menuHeight > window.innerHeight - viewportPadding
+                                    ? Math.max(viewportPadding, rect.top - menuHeight - 8)
+                                    : preferredTop;
+
                                 setShiftMenuPosition({
-                                  top: Math.min(window.innerHeight - 12, rect.bottom + 8),
-                                  left: Math.min(window.innerWidth - 12, rect.right),
+                                  top: Math.min(Math.max(viewportPadding, top), window.innerHeight - menuHeight - viewportPadding),
+                                  left: Math.min(
+                                    Math.max(viewportPadding, rect.right - menuWidth),
+                                    window.innerWidth - menuWidth - viewportPadding
+                                  ),
                                 });
                                 return shiftType.id;
                               });
@@ -1101,7 +1133,7 @@ export default function AutoSchedulePage() {
             <div style={styles.sectionHeader}>
               <div style={styles.cardTitleRow}>
                 <span style={styles.cardTitleIcon}>
-                  <Copy size={15} />
+                  <History size={15} />
                 </span>
                 <h2 style={styles.panelTitle}>Son Oluşturulan Listeler</h2>
               </div>
@@ -1407,8 +1439,9 @@ function RuleToggle({
       <span
         style={{
           ...styles.checkboxVisual,
-          background: checked ? "#3f63f4" : "#ffffff",
-          borderColor: checked ? "#3f63f4" : "#b7c1d4",
+          background: checked ? "#4f46e5" : "#ffffff",
+          borderColor: checked ? "#4f46e5" : "#cbd5e1",
+          boxShadow: checked ? "0 0 0 3px rgba(79, 70, 229, 0.12)" : "none",
         }}
       >
         {checked ? "✓" : ""}
@@ -1633,6 +1666,57 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: 8,
     background: "#ffffff",
   },
+  departmentTrigger: {
+    width: "100%",
+    height: 44,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    padding: "0 12px",
+    border: "1px solid #cbd5e1",
+    borderRadius: 8,
+    background: "#ffffff",
+    color: "#0f172a",
+    fontSize: 13,
+    fontWeight: 700,
+    boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+  },
+  departmentTriggerText: {
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  departmentOptions: {
+    display: "grid",
+    gap: 2,
+  },
+  departmentOption: {
+    width: "100%",
+    minHeight: 40,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    border: "none",
+    borderRadius: 7,
+    background: "transparent",
+    color: "#0f172a",
+    cursor: "pointer",
+    padding: "7px 9px",
+    textAlign: "left",
+  },
+  departmentOptionActive: {
+    background: "#eef2ff",
+    color: "#3730a3",
+  },
+  departmentOptionText: {
+    display: "grid",
+    gap: 1,
+    fontSize: 13,
+    fontWeight: 750,
+  },
   selectInput: {
     flex: 1,
     minWidth: 0,
@@ -1652,10 +1736,10 @@ const styles: Record<string, React.CSSProperties> = {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    border: "none",
+    border: "1px solid transparent",
     borderRadius: 7,
     background: "transparent",
-    color: "#71809b",
+    color: "#64748b",
     cursor: "pointer",
     padding: 0,
   },
@@ -1665,14 +1749,15 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 20,
   },
   dateShell: {
-    height: 48,
+    height: 44,
     display: "flex",
     alignItems: "center",
     gap: 10,
     padding: "0 12px",
-    border: "1px solid #d5dfef",
+    border: "1px solid #cbd5e1",
     borderRadius: 8,
     background: "#ffffff",
+    boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
   },
   dateInput: {
     flex: 1,
@@ -1718,12 +1803,12 @@ const styles: Record<string, React.CSSProperties> = {
     display: "grid",
   },
   ruleRow: {
-    minHeight: 42,
+    minHeight: 40,
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-    borderTop: "1px solid #e9eef7",
+    borderTop: "1px solid #e2e8f0",
     cursor: "pointer",
   },
   ruleText: {
@@ -1740,13 +1825,13 @@ const styles: Record<string, React.CSSProperties> = {
     pointerEvents: "none",
   },
   checkboxVisual: {
-    width: 16,
-    height: 16,
+    width: 18,
+    height: 18,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    border: "1px solid #b7c1d4",
-    borderRadius: 3,
+    border: "1px solid #cbd5e1",
+    borderRadius: 4,
     color: "#ffffff",
     fontSize: 12,
     fontWeight: 900,
@@ -1760,13 +1845,13 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: "center",
     gap: 10,
     padding: "0 26px",
-    border: "none",
+    border: "1px solid #3157e8",
     borderRadius: 8,
-    background: "linear-gradient(135deg, #365eff 0%, #234bdc 100%)",
+    background: "#3157e8",
     color: "#ffffff",
     fontSize: 13,
     fontWeight: 800,
-    boxShadow: "0 12px 22px rgba(35,75,220,0.22)",
+    boxShadow: "0 1px 2px rgba(15, 23, 42, 0.08)",
     cursor: "pointer",
   },
   sectionHeader: {
@@ -1991,15 +2076,17 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 800,
   },
   plainIconButton: {
-    width: 26,
-    height: 26,
+    width: 30,
+    height: 30,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    border: "none",
-    background: "transparent",
-    color: "#55709b",
+    border: "1px solid #e2e8f0",
+    borderRadius: 8,
+    background: "#ffffff",
+    color: "#475569",
     cursor: "pointer",
+    boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
   },
   moreMenuWrap: {
     position: "relative",
@@ -2009,16 +2096,16 @@ const styles: Record<string, React.CSSProperties> = {
   },
   shiftActionMenu: {
     position: "fixed",
-    transform: "translateX(-100%)",
+    transform: "none",
     zIndex: 10000,
     width: 148,
     display: "grid",
     gap: 4,
     padding: 6,
-    borderRadius: 10,
-    border: "1px solid #dbe5f4",
-    background: "rgba(255,255,255,0.98)",
-    boxShadow: "0 18px 36px rgba(17, 31, 72, 0.16)",
+    borderRadius: 8,
+    border: "1px solid #e2e8f0",
+    background: "#ffffff",
+    boxShadow: "0 10px 28px rgba(15, 23, 42, 0.14)",
     animation: "autoMenuIn 160ms ease both",
   },
   shiftActionItem: {
@@ -2028,9 +2115,9 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     gap: 9,
     border: "none",
-    borderRadius: 7,
+    borderRadius: 6,
     background: "transparent",
-    color: "#263b61",
+    color: "#0f172a",
     fontSize: 12,
     fontWeight: 700,
     textAlign: "left",

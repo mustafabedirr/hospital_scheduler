@@ -57,7 +57,13 @@ describe("AutoSchedulePage graphic language", () => {
     await waitFor(() => expect(screen.getByText("Sabah")).toBeInTheDocument());
 
     expect(container.querySelector('[data-graphic-language="shadcn-ops"]')).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Otomatik Liste" })).toBeInTheDocument();
+    expect(container.querySelector("select")).not.toBeInTheDocument();
+    expect(container.querySelector("style")?.textContent).not.toContain(".auto-list-control:hover:not(:has(:disabled)) {\n            transform: translateY");
+    fireEvent.click(screen.getByRole("button", { name: /Acil/ }));
+    expect(await screen.findByTestId("department-popover-content")).toHaveClass("rounded-lg");
+    fireEvent.click(screen.getByRole("button", { name: /Acil/ }));
+    expect(screen.queryByRole("heading", { name: "Otomatik Liste" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Birim, tarih aralığı ve planlama kurallarına göre vardiya taslağı üretin.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Taslak oluştur" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Tipleri yenile" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Listeyi oluştur" })).toBeInTheDocument();
@@ -104,6 +110,7 @@ describe("AutoSchedulePage graphic language", () => {
 
     const shiftMenu = await screen.findByTestId("shift-action-menu");
     expect(shiftMenu).toHaveStyle({ position: "fixed" });
+    expect(shiftMenu).toHaveStyle({ transform: "none" });
   });
 
   it("uses shadcn spinner affordances while async auto schedule actions are pending", async () => {

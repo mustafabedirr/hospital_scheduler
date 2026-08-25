@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageTopbarActions } from "@/components/layout/page-topbar-actions";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import DatePicker02 from "@/components/shadcn-space/date-picker/date-picker-02";
 import { apiClient } from "@/lib/api";
@@ -386,20 +387,14 @@ export default function AnalyticsPage() {
   return (
     <main data-graphic-language="shadcn-ops" style={styles.main}>
       <section style={styles.pageShell} className="flex min-h-0 flex-col text-slate-950">
-        <header className="mb-5 flex shrink-0 items-start justify-between gap-4 max-md:flex-col">
-          <div className="min-w-0">
-            <h1 className="font-heading text-[26px] font-extrabold leading-tight tracking-normal text-slate-950">
-              Analiz Paneli
-            </h1>
-            <p className="mt-1 text-[15px] font-semibold leading-6 text-slate-500">
-              Personel yükünü, nöbet yoğunluğunu ve fazla süreleri aynı operasyon dilinde izleyin.
-            </p>
-          </div>
-          <Button type="button" variant="outline" className="h-11 rounded-xl border-slate-200 bg-white px-5 text-sm font-bold shadow-sm" onClick={handleReportDownload}>
-            <Download className="size-4" />
-            Raporu indir
-          </Button>
-        </header>
+        <PageTopbarActions
+          actions={
+            <Button type="button" variant="outline" className="h-9 rounded-lg border-slate-200 bg-white px-4 text-xs font-bold shadow-sm" onClick={handleReportDownload}>
+              <Download className="size-4" />
+              Raporu indir
+            </Button>
+          }
+        />
 
         <section className="mb-3 grid shrink-0 grid-cols-4 gap-3 max-lg:grid-cols-2 max-sm:grid-cols-1" aria-label="Analiz özeti">
           {summaryStats.map((item) => {

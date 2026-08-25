@@ -7,7 +7,6 @@ import { useState } from "react";
 import {
   BarChart3,
   CalendarDays,
-  ChevronLeft,
   ChevronRight,
   ClipboardCheck,
   FolderArchive,
@@ -66,7 +65,6 @@ export function Sidebar({ onLogout, isLoggingOut = false, user = null }: Sidebar
   const pathname = usePathname();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const collapsed = useUiStore((state) => state.sidebarCollapsed);
-  const toggleSidebar = useUiStore((state) => state.toggleSidebar);
   const hasManagerAccess = Boolean(user?.isSuperuser || user?.canManageDepartment);
   const visibleGeneralLinks = generalLinks.filter(
     (link) =>
@@ -129,10 +127,8 @@ export function Sidebar({ onLogout, isLoggingOut = false, user = null }: Sidebar
         <header className="mediplan-sidebar-header">
           <button
             type="button"
-            onClick={collapsed ? toggleSidebar : undefined}
             className="mediplan-sidebar-brand"
-            title={collapsed ? "Sidebar aç" : undefined}
-            aria-label={collapsed ? "Sidebar aç" : "MediPlan"}
+            aria-label="MediPlan"
           >
             <span className="mediplan-sidebar-logo">
               <Image
@@ -149,18 +145,6 @@ export function Sidebar({ onLogout, isLoggingOut = false, user = null }: Sidebar
               </span>
             ) : null}
           </button>
-
-          {!collapsed ? (
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              className="mediplan-sidebar-icon-button"
-              title="Sidebar daralt"
-              aria-label="Sidebar daralt"
-            >
-              <ChevronLeft size={16} />
-            </button>
-          ) : null}
         </header>
 
         <div className="mediplan-sidebar-scroll">

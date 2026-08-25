@@ -701,20 +701,116 @@ body {
   padding-inline: clamp(1rem, 3.2vw, 2rem);
 }
 
+.landing-reveal-root {
+  display: contents;
+}
+
+.landing-heading-nowrap {
+  white-space: nowrap;
+  font-size: clamp(2rem, 3.8vw, 3rem);
+}
+
+[data-landing-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition:
+    opacity 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+[data-landing-reveal][data-landing-revealed="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  will-change: auto;
+}
+
+.trust-strip-item {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+}
+
+.trust-strip-icon {
+  opacity: 0;
+  transform: scale(0.92);
+}
+
+[data-landing-revealed="true"] .trust-strip-item {
+  animation: trustStripItemEnter 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--trust-index) * 90ms);
+}
+
+[data-landing-revealed="true"] .trust-strip-icon {
+  animation: trustStripIconEnter 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc((var(--trust-index) * 90ms) + 90ms);
+}
+
+.trust-strip-item:hover .trust-strip-icon {
+  transform: translate3d(0, -2px, 0) scale(1.03);
+  transition: transform 220ms ease;
+}
+
+.feature-card-motion {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+  transition:
+    border-color 260ms ease,
+    box-shadow 260ms ease,
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-landing-revealed="true"] .feature-card-motion {
+  animation: featureCardEnter 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--feature-index) * 85ms);
+}
+
+.feature-card-motion:hover {
+  transform: translate3d(0, -4px, 0);
+  border-color: hsl(var(--primary) / 0.25);
+  box-shadow: 0 24px 54px -36px hsl(var(--primary) / 0.45);
+}
+
+.feature-card-sheen {
+  transition:
+    opacity 360ms ease,
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.feature-card-motion:hover .feature-card-sheen {
+  opacity: 0.82;
+  transform: translate3d(33%, -33%, 0) scale(1.25);
+}
+
+.feature-card-icon,
+.feature-card-arrow {
+  transition:
+    background-color 220ms ease,
+    color 220ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.feature-card-motion:hover .feature-card-icon {
+  transform: scale(1.04);
+}
+
+.feature-card-motion:hover .feature-card-arrow {
+  color: hsl(var(--primary));
+  transform: translate3d(2px, -2px, 0);
+}
+
 .landing-hero-layout {
   min-height: 100%;
   gap: clamp(2.5rem, 5vw, 3.5rem);
-  padding-block: clamp(0rem, calc((100svh - 48rem) * 0.48), 6rem);
+  padding-block: clamp(3rem, calc((100svh - 48rem) * 0.48), 6rem);
 }
 
 .landing-fold {
-  display: grid;
   min-height: calc(100svh - 4.5rem);
-  grid-template-rows: 1fr auto;
 }
 
 .landing-fold > .landing-hero {
-  min-height: 0;
+  display: flex;
+  min-height: calc(100svh - 4.5rem);
 }
 
 html:has([data-landing-scroll-root]),
@@ -752,6 +848,13 @@ body:has([data-landing-scroll-root])::-webkit-scrollbar {
 .clinical-preview-enter { animation: clinicalPreviewEnter 760ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 .clinical-timeline-line { transform-origin: top; animation: clinicalTimelineDraw 900ms 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 
+@media (max-width: 767px) {
+  .landing-heading-nowrap {
+    white-space: normal;
+    font-size: clamp(1.85rem, 9vw, 2.35rem);
+  }
+}
+
 @keyframes clinicalPreviewEnter {
   from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.985); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
@@ -760,6 +863,39 @@ body:has([data-landing-scroll-root])::-webkit-scrollbar {
 @keyframes clinicalTimelineDraw {
   from { transform: scaleY(0); }
   to { transform: scaleY(1); }
+}
+
+@keyframes trustStripItemEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes trustStripIconEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes featureCardEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 ::selection {
@@ -826,15 +962,37 @@ a {
   visibility: hidden;
 }
 
-.typewriter-cursor {
+.typewriter-line {
+  display: block;
+  text-align: left;
+}
+
+.typewriter-token {
   display: inline-block;
+  white-space: pre;
+}
+
+.typewriter-character {
+  position: relative;
+}
+
+.typewriter-character-hidden {
+  visibility: hidden;
+}
+
+.typewriter-cursor {
+  position: absolute;
+  left: calc(100% + 0.08em);
   width: 0.075em;
   height: 0.78em;
-  margin-left: 0.08em;
   border-radius: 999px;
   background: currentColor;
   animation: typewriterCursorBlink 720ms steps(1, end) infinite;
-  vertical-align: -0.02em;
+}
+
+.typewriter-cursor-centered {
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 @keyframes heroBoardFloat {
@@ -897,8 +1055,25 @@ a {
     transition-duration: 0.01ms !important;
   }
 
-  .landing-motion-card:hover {
+  .landing-motion-card:hover,
+  .feature-card-motion:hover .feature-card-icon,
+  .feature-card-motion:hover .feature-card-arrow {
     transform: none;
+  }
+
+  [data-landing-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+    will-change: auto;
+  }
+
+  .trust-strip-item,
+  .trust-strip-icon,
+  .feature-card-motion {
+    opacity: 1;
+    transform: none;
+    animation: none !important;
   }
 
   .hero-board-float,
@@ -1131,5 +1306,30 @@ a {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+
+
+@layer base {
+  :root {
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+  .dark {
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
   }
 }

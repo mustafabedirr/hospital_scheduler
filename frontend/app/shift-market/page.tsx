@@ -31,6 +31,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageTopbarActions } from "@/components/layout/page-topbar-actions";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
@@ -585,42 +586,35 @@ export default function ShiftMarketPage() {
       `}</style>
 
       <section style={styles.pageShell} className="flex min-h-0 flex-col text-slate-950">
-        <header className="mb-5 flex shrink-0 items-start justify-between gap-4 max-md:flex-col">
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-2">
-              <h1 className="font-heading text-[26px] font-extrabold leading-tight tracking-normal text-slate-950">
-                Vardiya Pazarı
-              </h1>
-              <span className="shift-market-info-badge-wrap" style={styles.infoBadgeWrap}>
-                <button
-                  type="button"
-                  className="shift-market-info-badge"
-                  style={styles.infoBadge}
-                  aria-label="Vardiya pazarı kullanım adımları"
-                >
-                  <Info className="size-4" />
-                </button>
-                <span className="shift-market-info-tooltip" style={styles.infoTooltip}>
-                  <strong>Sayfayı kullanma adımları</strong>
-                  <p>İlanları filtreleyin, uygun vardiyayı inceleyin ve talip/onay akışını aynı alandan yönetin.</p>
-                  <span className="shift-market-tooltip-steps">
-                    <span><em>1</em>İlanları filtreleyin</span>
-                    <span><em>2</em>Uygun ilanı inceleyin</span>
-                    <span><em>3</em>Talip olun veya onaylayın</span>
-                  </span>
+        <PageTopbarActions
+          titleAddon={
+            <span className="shift-market-info-badge-wrap" style={styles.infoBadgeWrap}>
+              <button
+                type="button"
+                className="shift-market-info-badge"
+                style={styles.infoBadge}
+                aria-label="Vardiya pazarı kullanım adımları"
+              >
+                <Info className="size-4" />
+              </button>
+              <span className="shift-market-info-tooltip" style={styles.infoTooltip}>
+                <strong>Sayfayı kullanma adımları</strong>
+                <p>İlanları filtreleyin, uygun vardiyayı inceleyin ve talip/onay akışını aynı alandan yönetin.</p>
+                <span className="shift-market-tooltip-steps">
+                  <span><em>1</em>İlanları filtreleyin</span>
+                  <span><em>2</em>Uygun ilanı inceleyin</span>
+                  <span><em>3</em>Talip olun veya onaylayın</span>
                 </span>
               </span>
-            </div>
-            <p className="mt-1 text-[15px] font-semibold leading-6 text-slate-500">
-              Devir, mesai ve takas ilanlarını aynı operasyon masasında yönetin.
-            </p>
-          </div>
-          <Button type="button" className="h-11 rounded-xl px-5 text-sm font-bold shadow-sm" onClick={() => setIsCreateModalOpen(true)}>
-            <Plus className="size-4" />
-            Yeni ilan
-          </Button>
-        </header>
-
+            </span>
+          }
+          actions={
+            <Button type="button" className="h-9 rounded-lg px-4 text-xs font-bold shadow-sm" onClick={() => setIsCreateModalOpen(true)}>
+              <Plus className="size-4" />
+              Yeni ilan
+            </Button>
+          }
+        />
         <section className="mb-3 grid shrink-0 grid-cols-4 gap-3 max-lg:grid-cols-2 max-sm:grid-cols-1" aria-label="Vardiya pazarı özeti">
           {summaryStats.map((item) => {
             const Icon = item.icon;

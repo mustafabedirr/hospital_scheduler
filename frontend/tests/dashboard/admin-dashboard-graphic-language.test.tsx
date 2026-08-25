@@ -108,6 +108,10 @@ describe("DashboardPage graphic language", () => {
     expect(screen.queryByRole("heading", { name: "Plan Özeti" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("AI asistan yuvası")).not.toBeInTheDocument();
 
+    expect(container.querySelector('[data-schedule-grid="shadcn-weekly-schedule"]')).toBeInTheDocument();
+    expect(screen.getByText("Pzt")).toBeInTheDocument();
+    expect(screen.queryByText("17 Pzt")).not.toBeInTheDocument();
+
     const chartContainers = container.querySelectorAll("[data-chart]");
     expect(chartContainers).toHaveLength(3);
     expect(screen.getByText("Dağılım Analizi")).toBeInTheDocument();
@@ -134,5 +138,25 @@ describe("DashboardPage graphic language", () => {
     expect(source).not.toContain("MoreVertical");
     expect(source).not.toContain("dashboard-plan-toolbar-responsive");
     expect(source).toContain("{summaryError || scheduleError ? (");
+    expect(source).toContain("employeeIdentity");
+    expect(source).toContain("shiftChipIcon");
+    expect(source).toContain("data-shift-kind");
+    expect(source).toContain("formatWeekdayLabel");
+    expect(source).toContain("DropdownMenuRadioGroup");
+    expect(source).toContain('gridTemplateColumns: "minmax(820px, 1fr) 270px"');
+    expect(source).toContain("gridTemplateColumns: `minmax(188px, 0.95fr)");
+    expect(source).toContain('gridTemplateRows: `38px repeat(${rowsPerPage}, minmax(58px, 1fr))`');
+    expect(source).toContain("fontSize: 10.5");
+    expect(source).toContain("fontWeight: 560");
+    expect(source).toContain('minHeight: 36');
+    expect(source).toContain('padding: "5px 5px"');
+    expect(source).not.toContain("fadeInRightPageMotion");
+    expect(source).not.toContain("dashboard-page-fadein-right");
+    expect(source).not.toContain("x: 18");
+    expect(source).not.toContain("schedulePageAnimationKey");
+    expect(source).not.toContain("scheduleCellMotion");
+    expect(source).toContain('className="dashboard-shift-cell"');
+    expect(source).toContain('wordSpacing: "1.5px"');
+    expect(source).toContain("whileHover");
   });
 });

@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageTopbarActions } from "@/components/layout/page-topbar-actions";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiClient } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -50,7 +51,7 @@ type ApprovalRow = {
 
 const requestTypeLabel: Record<string, string> = {
   leave: "İzin",
-  unavailable: "Uygun değil",
+  unavailable: "Uygunsuz",
 };
 
 const statusLabel: Record<ApprovalStatus, string> = {
@@ -290,6 +291,53 @@ export default function ApprovalsPage() {
     }
   };
 
+  const handleArchiveRequest = (id: number) => {
+    setRows((previous) => previous.filter((item) => item.id !== id));
+    setOpenActionId(null);
+    setError(null);
+  };
+
+  const handleReconsiderRequest = async (id: number) => {
+    try {
+      const response = await apiClient.patch<ApprovalRow>(
+        `/availability-requests/${id}/`,
+        {
+          approvalStatus: "pending",
+          reviewedByName: null,
+          reviewedAt: null,
+        }
+      );
+      setRows((previous) =>
+        previous.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                ...response,
+                approvalStatus: "pending",
+                reviewedByName: null,
+                reviewedAt: null,
+              }
+            : item
+        )
+      );
+      setOpenActionId(null);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Talep yeniden değerlendirmeye alınamadı.");
+    }
+  };
+
+  const handleDeleteRequest = async (id: number) => {
+    try {
+      await apiClient.delete(`/availability-requests/${id}/`);
+      setRows((previous) => previous.filter((item) => item.id !== id));
+      setOpenActionId(null);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Talep silinemedi.");
+    }
+  };
+
   const visibleRequestRows = useMemo(() => rows.filter((row) => row.requestType !== "preferred_off"), [rows]);
 
   const filteredRows = useMemo(() => {
@@ -409,20 +457,14 @@ export default function ApprovalsPage() {
   return (
     <main data-graphic-language="shadcn-ops" style={styles.main}>
       <section style={styles.pageShell} className="flex min-h-0 flex-col text-slate-950">
-        <header className="mb-5 flex shrink-0 items-start justify-between gap-4 max-md:flex-col">
-          <div className="min-w-0">
-            <h1 className="font-heading text-[26px] font-extrabold leading-tight tracking-normal text-slate-950">
-              Onay Masası
-            </h1>
-            <p className="mt-1 text-[15px] font-semibold leading-6 text-slate-500">
-              Personel taleplerini duruma göre inceleyin ve onaylayın.
-            </p>
-          </div>
-          <Button type="button" variant="outline" className="h-11 rounded-xl border-slate-200 bg-white px-5 text-sm font-bold shadow-sm" onClick={handleReportDownload}>
-            <Download className="size-4" />
-            Raporu indir
-          </Button>
-        </header>
+        <PageTopbarActions
+          actions={
+            <Button type="button" variant="outline" className="h-9 rounded-lg border-slate-200 bg-white px-4 text-xs font-bold shadow-sm" onClick={handleReportDownload}>
+              <Download className="size-4" />
+              Raporu indir
+            </Button>
+          }
+        />
 
         <section className="mb-3 grid shrink-0 grid-cols-4 gap-3 max-lg:grid-cols-2 max-sm:grid-cols-1" aria-label="Talep durum özeti">
           {summaryStats.map((item) => {
@@ -644,15 +686,15 @@ export default function ApprovalsPage() {
                                   </Button>
                                 </PopoverTrigger>
                                 <PopoverContent align="end" className="w-48 rounded-lg p-1">
-                                  <button type="button" className="flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-sm font-semibold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700" onClick={() => setOpenActionId(null)}>
+                                  <button type="button" className="flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-sm font-semibold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700" onClick={() => handleArchiveRequest(row.id)}>
                                     <Archive className="size-4" />
                                     Arşivle
                                   </button>
-                                  <button type="button" className="flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-sm font-semibold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700" onClick={() => setOpenActionId(null)}>
+                                  <button type="button" className="flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-sm font-semibold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700" onClick={() => void handleReconsiderRequest(row.id)}>
                                     <RefreshCw className="size-4" />
                                     Yeniden değerlendir
                                   </button>
-                                  <button type="button" className="flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50" onClick={() => setOpenActionId(null)}>
+                                  <button type="button" className="flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50" onClick={() => void handleDeleteRequest(row.id)}>
                                     <Trash2 className="size-4" />
                                     Sil
                                   </button>

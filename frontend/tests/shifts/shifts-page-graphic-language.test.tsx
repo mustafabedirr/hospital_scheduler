@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { useUiStore } from "@/store/ui-store";
 
 const apiMocks = vi.hoisted(() => ({
   get: vi.fn((url: string) => {
@@ -52,14 +53,14 @@ vi.mock("@/lib/api", () => ({
 import ShiftsPage from "@/app/shifts/page";
 
 describe("ShiftsPage graphic language", () => {
-  it("renders the shifts workspace with the approvals shadcn operations style", async () => {
+  it("renders compact shadcn-style controls and working filters", async () => {
     const { container } = render(<ShiftsPage />);
 
     await waitFor(() => expect(screen.getByText("Ayse Yilmaz")).toBeInTheDocument());
+    const topbarActions = useUiStore.getState().topbarActions;
 
     expect(container.querySelector('[data-graphic-language="shadcn-ops"]')).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Vardiya Yönetimi" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Yeni vardiya" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Vardiya özeti").querySelectorAll(".rounded-xl.border-slate-200\\/90.bg-white.shadow-sm")).toHaveLength(4);
     expect(screen.getByText("Vardiya Tablosu")).toBeInTheDocument();
     expect(screen.getByText("Toplam 1 vardiya")).toBeInTheDocument();
     expect(screen.queryByText("Vardiya Filtreleri")).not.toBeInTheDocument();
@@ -67,8 +68,23 @@ describe("ShiftsPage graphic language", () => {
     expect(screen.queryByText("Başlangıç Tarihi")).not.toBeInTheDocument();
     expect(screen.queryByText("Bitiş Tarihi")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Filtrele" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Birim filtresi: Tümü" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Durum filtresi: Tümü" })).toBeInTheDocument();
+
+    const tableToolbar = screen.getByTestId("shifts-table-toolbar");
+    expect(tableToolbar).toHaveStyle({ overflow: "visible" });
+    expect(Array.from(container.querySelectorAll("style")).map((style) => style.textContent).join("\n")).not.toMatch(
+      /\.shift-(filter-control|filter-button|bulk-action):hover[^{]*\{[^}]*translateY/
+    );
+    expect(screen.getByRole("button", { name: "Birim filtresi: Tümü" })).toHaveStyle({ height: "36px", borderRadius: "8px" });
+    expect(screen.getByRole("button", { name: "Durum filtresi: Tümü" })).toHaveStyle({ height: "36px", borderRadius: "8px" });
+
+    render(<>{topbarActions}</>);
+    expect(screen.getByRole("button", { name: "Excel çıktısı" })).toHaveClass("h-9", "rounded-lg", "text-xs", "font-bold");
+    expect(screen.getByRole("button", { name: "Yeni vardiya" })).toHaveClass("h-9", "rounded-lg", "text-xs", "font-bold");
+
+    fireEvent.click(screen.getByRole("button", { name: "Birim filtresi: Tümü" }));
+    expect(screen.getByRole("option", { name: "Acil" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("option", { name: "Acil" }));
+    await waitFor(() => expect(apiMocks.get).toHaveBeenCalledWith("/assignments/?department=1"));
 
     expect(screen.getByRole("columnheader", { name: "Personel" })).toHaveStyle({ textAlign: "center" });
 

@@ -15,9 +15,25 @@ type LoginFormProps = {
   onSubmitStart?: () => void;
   onSubmitError?: () => void;
   onRequestSignup?: () => void;
+  socialProviders?: readonly SocialProvider[];
 };
 
-export function LoginForm({ onSubmitStart, onSubmitError, onRequestSignup }: LoginFormProps) {
+type SocialProvider = {
+  label: string;
+  icon: "google" | "microsoft" | "gmail" | "facebook";
+};
+
+const defaultSocialProviders: SocialProvider[] = [
+  { label: "Google ile devam et", icon: "google" },
+  { label: "Microsoft ile devam et", icon: "microsoft" },
+];
+
+export function LoginForm({
+  onSubmitStart,
+  onSubmitError,
+  onRequestSignup,
+  socialProviders = defaultSocialProviders,
+}: LoginFormProps) {
   const router = useRouter();
   const { login, loading } = useAuth();
   const [rememberMe, setRememberMe] = useState(true);
@@ -127,14 +143,12 @@ export function LoginForm({ onSubmitStart, onSubmitError, onRequestSignup }: Log
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <button type="button" className="flex h-9 items-center justify-center gap-2 rounded-[10px] border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4854f5]">
-          <GoogleMark />
-          Google ile devam et
-        </button>
-        <button type="button" className="flex h-9 items-center justify-center gap-2 rounded-[10px] border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4854f5]">
-          <MicrosoftMark />
-          Microsoft ile devam et
-        </button>
+        {socialProviders.map((provider) => (
+          <button key={provider.label} type="button" className="flex h-9 items-center justify-center gap-2 rounded-[10px] border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4854f5]">
+            <SocialProviderMark icon={provider.icon} />
+            {provider.label}
+          </button>
+        ))}
       </div>
 
       <p className="pt-1 text-center text-sm text-slate-500">
@@ -149,10 +163,41 @@ export function LoginForm({ onSubmitStart, onSubmitError, onRequestSignup }: Log
   );
 }
 
-function GoogleMark() {
-  return <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded-full bg-[conic-gradient(from_-45deg,#4285f4_0_25%,#34a853_0_50%,#fbbc05_0_75%,#ea4335_0)] text-[11px] font-extrabold text-white">G</span>;
+function SocialProviderMark({ icon }: { icon: SocialProvider["icon"] }) {
+  if (icon === "microsoft") {
+    return <MicrosoftMark />;
+  }
+  if (icon === "gmail") {
+    return <GoogleMark testId="login2-google-mark" />;
+  }
+  if (icon === "facebook") {
+    return <FacebookMark />;
+  }
+  return <GoogleMark />;
+}
+
+function GoogleMark({ testId }: { testId?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-testid={testId}
+      className="grid h-5 w-5 place-items-center rounded-full bg-white text-[17px] font-bold leading-none shadow-[inset_0_0_0_1px_rgba(203,213,225,0.9)]"
+    >
+      <span className="bg-[conic-gradient(from_-35deg,#4285f4_0_25%,#34a853_0_44%,#fbbc05_0_67%,#ea4335_0_84%,#4285f4_0)] bg-clip-text text-transparent">
+        G
+      </span>
+    </span>
+  );
 }
 
 function MicrosoftMark() {
   return <span aria-hidden="true" className="grid h-4 w-4 grid-cols-2 gap-[1px]"><i className="bg-[#f25022]" /><i className="bg-[#7fba00]" /><i className="bg-[#00a4ef]" /><i className="bg-[#ffb900]" /></span>;
+}
+
+function FacebookMark() {
+  return (
+    <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded-full bg-[#1877f2] text-[15px] font-bold leading-none text-white">
+      f
+    </span>
+  );
 }

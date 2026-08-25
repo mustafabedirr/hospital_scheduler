@@ -73,7 +73,7 @@ describe("AppShell loading overlay", () => {
 
     const { container } = render(<AppShell><main>Dashboard content</main></AppShell>);
 
-    await screen.findByText("Kontrol Paneli");
+    await screen.findByText("Admin Dashboard");
     const overlay = container.querySelector("[aria-label='Dashboard yükleniyor']");
     expect(overlay).not.toBeNull();
     expect(overlay).toHaveClass("dashboard-loading-overlay");

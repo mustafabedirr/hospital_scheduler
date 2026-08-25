@@ -22,14 +22,38 @@ const titleByPath: Record<string, { title: string; subtitle: string }> = {
     title: "Admin Dashboard",
     subtitle: "Vardiya kapasitesi, uygunluk skoru ve ekip yoğunluğunu aynı klinik operasyon dilinde izleyin.",
   },
-  // Other paths don't display the topbar according to user request, 
-  // but keeping structure extensible.
+  "/approvals": {
+    title: "Onay Masası",
+    subtitle: "Personel taleplerini duruma göre inceleyin ve onaylayın.",
+  },
+  "/shifts": {
+    title: "Vardiya Yönetimi",
+    subtitle: "Filtreye uyan vardiya kayıtlarını inceleyin, toplu işlemleri yürütün ve yeni atama ekleyin.",
+  },
+  "/staff": {
+    title: "Personel Yönetimi",
+    subtitle: "Kadro, birim ve görev bilgilerini aynı operasyon masasında yönetin.",
+  },
+  "/auto-schedule": {
+    title: "Otomatik Liste",
+    subtitle: "Birim, tarih aralığı ve planlama kurallarına göre vardiya taslağı üretin.",
+  },
+  "/shift-market": {
+    title: "Vardiya Pazarı",
+    subtitle: "Devir, mesai ve takas ilanlarını aynı operasyon masasında yönetin.",
+  },
+  "/analytics": {
+    title: "Analiz Paneli",
+    subtitle: "Personel yükünü, nöbet yoğunluğunu ve fazla süreleri aynı operasyon dilinde izleyin.",
+  },
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const setUnreadCount = useUiStore((state) => state.setUnreadCount);
+  const topbarActions = useUiStore((state) => state.topbarActions);
+  const topbarTitleAddon = useUiStore((state) => state.topbarTitleAddon);
   const [showDashboardLoading, setShowDashboardLoading] = useState(false);
   const [showLogoutLoading, setShowLogoutLoading] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -42,10 +66,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isShellDisabled = isLogin || isSignup || isPublicLanding;
 
   const pageInfo = useMemo(() => {
-    const match = Object.keys(titleByPath).find((key) =>
-      pathname.startsWith(key)
-    );
-    return match ? titleByPath[match] : null;
+    return titleByPath[pathname] ?? null;
   }, [pathname]);
 
   const hasManagerAccess = Boolean(
@@ -239,7 +260,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const isDashboard = pathname.startsWith("/dashboard");
-  const shouldShowTopbar = isDashboard && !pathname.startsWith("/dashboard/chat") && hasManagerAccess;
+  const shouldShowTopbar =
+    Boolean(pageInfo) &&
+    !pathname.startsWith("/dashboard/chat") &&
+    (hasManagerAccess || pathname.startsWith("/shift-market"));
 
   return (
     <div
@@ -275,7 +299,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }}
       >
         {shouldShowTopbar && pageInfo && (
-          <Topbar title={pageInfo.title} subtitle={pageInfo.subtitle} />
+          <Topbar
+            title={pageInfo.title}
+            subtitle={pageInfo.subtitle}
+            actions={topbarActions}
+            titleAddon={topbarTitleAddon}
+          />
         )}
         <div
           className="mediplan-content-viewport"

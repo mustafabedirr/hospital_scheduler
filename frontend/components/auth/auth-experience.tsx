@@ -21,6 +21,8 @@ export type AuthMode = "login" | "signup";
 
 type AuthExperienceProps = {
   initialMode: AuthMode;
+  loginPath?: string;
+  signupPath?: string;
 };
 
 const benefits = [
@@ -36,14 +38,14 @@ const trustItems = [
   { icon: CircleCheck, label: "%99.9 kesintisiz hizmet" },
 ] as const;
 
-export function AuthExperience({ initialMode }: AuthExperienceProps) {
+export function AuthExperience({ initialMode, loginPath = "/login", signupPath = "/signup" }: AuthExperienceProps) {
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const reducedMotion = useReducedMotion();
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
-    router.replace(nextMode === "login" ? "/login" : "/signup");
+    router.replace(nextMode === "login" ? loginPath : signupPath);
   };
 
   return (

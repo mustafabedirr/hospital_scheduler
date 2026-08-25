@@ -4,10 +4,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const storeMocks = vi.hoisted(() => ({
   setUnreadCount: vi.fn(),
   sidebarCollapsed: false,
+  topbarActions: null,
+  topbarTitleAddon: null,
   toggleSidebar: vi.fn(),
 }));
 
 const navigationMocks = vi.hoisted(() => ({
+  pathname: "/dashboard",
+  user: {
+    id: 1,
+    username: "manager",
+    firstName: "Unit",
+    lastName: "Manager",
+    email: "manager@example.com",
+    isStaff: true,
+    isSuperuser: true,
+    canManageDepartment: true,
+  },
   router: {
     replace: vi.fn(),
     refresh: vi.fn(),
@@ -15,7 +28,7 @@ const navigationMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/dashboard",
+  usePathname: () => navigationMocks.pathname,
   useRouter: () => navigationMocks.router,
 }));
 
@@ -36,16 +49,7 @@ vi.mock("@/components/layout/topbar", () => ({
 
 vi.mock("@/lib/auth", () => ({
   getMe: vi.fn(async () => ({
-    user: {
-      id: 1,
-      username: "manager",
-      firstName: "Unit",
-      lastName: "Manager",
-      email: "manager@example.com",
-      isStaff: true,
-      isSuperuser: true,
-      canManageDepartment: true,
-    },
+    user: navigationMocks.user,
   })),
   logout: vi.fn(),
 }));
@@ -69,6 +73,17 @@ import { AppShell } from "@/components/layout/app-shell";
 
 describe("AppShell unified layout", () => {
   beforeEach(() => {
+    navigationMocks.pathname = "/dashboard";
+    navigationMocks.user = {
+      id: 1,
+      username: "manager",
+      firstName: "Unit",
+      lastName: "Manager",
+      email: "manager@example.com",
+      isStaff: true,
+      isSuperuser: true,
+      canManageDepartment: true,
+    };
     storeMocks.setUnreadCount.mockClear();
     navigationMocks.router.replace.mockClear();
     navigationMocks.router.refresh.mockClear();
@@ -89,5 +104,48 @@ describe("AppShell unified layout", () => {
     expect(screen.getByText("Vardiya kapasitesi, uygunluk skoru ve ekip yoğunluğunu aynı klinik operasyon dilinde izleyin.")).toBeInTheDocument();
     expect(screen.queryByText("Kontrol Paneli")).not.toBeInTheDocument();
     expect(screen.getByText("Dashboard content")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["/approvals", "Onay Masası"],
+    ["/shifts", "Vardiya Yönetimi"],
+    ["/staff", "Personel Yönetimi"],
+    ["/auto-schedule", "Otomatik Liste"],
+    ["/shift-market", "Vardiya Pazarı"],
+    ["/analytics", "Analiz Paneli"],
+  ])("renders the topbar-06 page title on %s", async (path, title) => {
+    navigationMocks.pathname = path;
+
+    render(
+      <AppShell>
+        <main>Page content</main>
+      </AppShell>,
+    );
+
+    await screen.findByRole("heading", { name: title });
+    expect(screen.getByText("Page content")).toBeInTheDocument();
+  });
+
+  it("keeps the shift-market topbar visible for staff users", async () => {
+    navigationMocks.pathname = "/shift-market";
+    navigationMocks.user = {
+      id: 2,
+      username: "staff",
+      firstName: "Shift",
+      lastName: "User",
+      email: "staff@example.com",
+      isStaff: true,
+      isSuperuser: false,
+      canManageDepartment: false,
+    };
+
+    render(
+      <AppShell>
+        <main>Shift market content</main>
+      </AppShell>,
+    );
+
+    await screen.findByRole("heading", { name: "Vardiya Pazarı" });
+    expect(screen.getByText("Shift market content")).toBeInTheDocument();
   });
 });

@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { DraggableCore, type DraggableData, type DraggableEvent } from "react-draggable";
 import {
   BarChart3,
+  Bed,
   Bot,
   CalendarDays,
   CheckCircle2,
@@ -13,9 +14,11 @@ import {
   Clock3,
   Filter,
   Minus,
+  Moon,
   Pin,
   Send,
   Sparkles,
+  Sun,
   TrendingUp,
   UsersRound,
   X,
@@ -27,6 +30,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ShadcnBarChart, ShadcnDonutChart, ShadcnLineChart, type ChartConfig } from "@/components/ui/chart";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -191,6 +203,10 @@ function formatDayLabel(date: Date) {
   return `${date.getDate()} ${weekdayShort[date.getDay()]}`;
 }
 
+function formatWeekdayLabel(date: Date) {
+  return weekdayShort[date.getDay()];
+}
+
 function formatWeekRange(startDate: Date) {
   const endDate = addDays(startDate, 6);
   const startMonth = startDate.toLocaleDateString("tr-TR", { month: "long" });
@@ -255,12 +271,24 @@ function ShiftChip({ shift }: { shift: ScheduleCell }) {
   const isMesai = shift.assignment?.shiftTypeName.toLocaleLowerCase("tr-TR").includes("mesai");
   const tone = isMesai ? shiftStyles.Gündüz : shiftStyles[shift.type];
   const isRest = shift.type === "Dinlenme";
+  const ShiftIcon = isRest ? Bed : shift.type === "Nöbet" || shift.type === "Gece" ? Moon : Sun;
 
   return (
-    <div style={{ ...styles.shiftChip, background: tone.bg, color: tone.text }}>
-      <strong style={styles.shiftChipTitle}>{shift.assignment?.shiftTypeName ?? shift.type}</strong>
-      {isRest ? null : <span style={styles.shiftChipTime}>{shift.time}</span>}
-    </div>
+    <motion.div
+      className="dashboard-shift-chip"
+      data-shift-kind={shift.type}
+      style={{ ...styles.shiftChip, background: tone.bg, color: tone.text }}
+      whileHover={{ y: -1, scale: 1.015, boxShadow: "inset 0 1px 0 rgba(255,255,255,.82), 0 12px 24px rgba(37,99,235,.09)" }}
+      transition={{ type: "spring", stiffness: 360, damping: 28 }}
+    >
+      <span style={styles.shiftChipIcon}>
+        <ShiftIcon size={13} strokeWidth={2.25} />
+      </span>
+      <span style={styles.shiftChipCopy}>
+        <strong style={styles.shiftChipTitle}>{shift.assignment?.shiftTypeName ?? shift.type}</strong>
+        {isRest ? null : <span style={styles.shiftChipTime}>{shift.time}</span>}
+      </span>
+    </motion.div>
   );
 }
 
@@ -305,7 +333,6 @@ export default function DashboardPage() {
   const [viewMode, setViewMode] = useState<ViewMode>("weekly");
   const [shiftFilter, setShiftFilter] = useState<ShiftFilter>("Tümü");
   const [departmentFilter, setDepartmentFilter] = useState("Tümü");
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<ActiveModal | null>(null);
   const [hoveredNav, setHoveredNav] = useState<"prev" | "next" | null>(null);
   const [pressedNav, setPressedNav] = useState<"prev" | "next" | null>(null);
@@ -983,7 +1010,7 @@ export default function DashboardPage() {
         }
 
         .dashboard-grid-responsive {
-          grid-template-columns: minmax(0, 1fr) minmax(260px, 300px) !important;
+          grid-template-columns: minmax(0, 1fr) minmax(234px, 270px) !important;
           height: 100%;
           min-height: 0;
         }
@@ -1030,29 +1057,40 @@ export default function DashboardPage() {
               <h2 style={styles.planTitle}>Haftalık Vardiya Programı</h2>
               <div style={styles.planHeaderControls}>
                 <div style={styles.viewToggle} aria-label="Program görünümü">
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
+                    data-state={viewMode === "weekly" ? "active" : "inactive"}
+                    className="size-8 rounded-md text-slate-500 transition duration-200 ease-out hover:-translate-y-0.5 hover:bg-blue-50 hover:text-blue-700 data-[state=active]:bg-blue-600 data-[state=active]:text-white data-[state=active]:shadow-[0_8px_18px_rgba(37,99,235,0.22)]"
                     style={viewMode === "weekly" ? styles.viewToggleActive : styles.viewToggleButton}
                     aria-label="Haftalık görünüm"
                     title="Haftalık görünüm"
                     onClick={() => setViewMode("weekly")}
                   >
                     <CalendarDays size={15} />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
+                    data-state={viewMode === "daily" ? "active" : "inactive"}
+                    className="size-8 rounded-md text-slate-500 transition duration-200 ease-out hover:-translate-y-0.5 hover:bg-blue-50 hover:text-blue-700 data-[state=active]:bg-blue-600 data-[state=active]:text-white data-[state=active]:shadow-[0_8px_18px_rgba(37,99,235,0.22)]"
                     style={viewMode === "daily" ? styles.viewToggleActive : styles.viewToggleButton}
                     aria-label="Günlük görünüm"
                     title="Günlük görünüm"
                     onClick={() => setViewMode("daily")}
                   >
                     <Clock3 size={15} />
-                  </button>
+                  </Button>
                 </div>
 
                 <div style={styles.weekNavigator}>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 rounded-md text-slate-500 transition duration-200 ease-out hover:-translate-y-0.5 hover:bg-blue-50 hover:text-blue-700 active:translate-y-0 active:scale-95"
                     style={navButtonStyle("prev")}
                     aria-label={viewMode === "weekly" ? "Önceki hafta" : "Önceki gün"}
                     onClick={() => navigateSchedule(-1)}
@@ -1065,10 +1103,13 @@ export default function DashboardPage() {
                     onMouseUp={() => setPressedNav(null)}
                   >
                     <ChevronLeft size={16} />
-                  </button>
+                  </Button>
                   <span style={styles.weekRangeLabel}>{viewMode === "weekly" ? formatWeekRange(weekStart) : formatSingleDay(weekStart)}</span>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 rounded-md text-slate-500 transition duration-200 ease-out hover:-translate-y-0.5 hover:bg-blue-50 hover:text-blue-700 active:translate-y-0 active:scale-95"
                     style={navButtonStyle("next")}
                     aria-label={viewMode === "weekly" ? "Sonraki hafta" : "Sonraki gün"}
                     onClick={() => navigateSchedule(1)}
@@ -1081,77 +1122,76 @@ export default function DashboardPage() {
                     onMouseUp={() => setPressedNav(null)}
                   >
                     <ChevronRight size={16} />
-                  </button>
+                  </Button>
                 </div>
 
-                <div style={styles.filterWrap}>
-                  <button
-                    type="button"
-                    style={{
-                      ...styles.filterButton,
-                      ...(isFilterOpen ? styles.filterButtonActive : null),
-                    }}
-                    aria-label="Filtreler"
-                    title="Filtreler"
-                    onClick={() => setIsFilterOpen((current) => !current)}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="relative size-8 rounded-md border-slate-200 bg-white text-slate-600 shadow-sm transition duration-200 ease-out hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 hover:shadow-[0_10px_22px_rgba(37,99,235,0.12)] data-[state=open]:border-blue-200 data-[state=open]:bg-blue-50 data-[state=open]:text-blue-700 data-[state=open]:shadow-[0_10px_22px_rgba(37,99,235,0.12)]"
+                      aria-label="Filtreler"
+                      title="Filtreler"
+                    >
+                      <Filter size={15} />
+                      {activeFilterCount > 0 ? <span style={styles.filterCountBadge}>{activeFilterCount}</span> : null}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    sideOffset={8}
+                    className="w-60 rounded-xl border-slate-200 bg-white/95 p-2 shadow-[0_18px_48px_rgba(15,23,42,0.16)] backdrop-blur-xl data-[state=open]:duration-200 data-[state=closed]:duration-150"
                   >
-                    <Filter size={15} />
-                    {activeFilterCount > 0 ? <span style={styles.filterCountBadge}>{activeFilterCount}</span> : null}
-                  </button>
-                  {isFilterOpen ? (
-                    <div style={styles.filterMenu}>
-                      <div style={styles.filterSection}>
-                        <span style={styles.filterSectionTitle}>Birim</span>
-                        <div style={styles.filterOptionGrid}>
-                          {departmentOptions.map((item) => (
-                            <button
-                              key={item}
-                              type="button"
-                              style={{
-                                ...styles.filterMenuItem,
-                                ...(departmentFilter === item ? styles.filterMenuItemActive : null),
-                              }}
-                              onClick={() => setDepartmentFilter(item)}
-                            >
-                              {item}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <div style={styles.filterSection}>
-                        <span style={styles.filterSectionTitle}>Vardiya</span>
-                        <div style={styles.filterOptionGrid}>
-                          {(["Tümü", "Gündüz", "Akşam", "Gece", "Nöbet", "İzinli", "Dinlenme"] as ShiftFilter[]).map((item) => (
-                            <button
-                              key={item}
-                              type="button"
-                              style={{
-                                ...styles.filterMenuItem,
-                                ...(shiftFilter === item ? styles.filterMenuItemActive : null),
-                              }}
-                              onClick={() => setShiftFilter(item)}
-                            >
-                              {item}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
+                    <DropdownMenuLabel className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      Birim
+                    </DropdownMenuLabel>
+                    <DropdownMenuRadioGroup value={departmentFilter} onValueChange={setDepartmentFilter}>
+                      {departmentOptions.map((item) => (
+                        <DropdownMenuRadioItem
+                          key={item}
+                          value={item}
+                          className="rounded-lg py-1.5 pl-7 pr-2 text-xs font-medium text-slate-600 transition duration-150 focus:bg-blue-50 focus:text-blue-700 data-[state=checked]:bg-blue-50 data-[state=checked]:text-blue-700"
+                        >
+                          {item}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                    <DropdownMenuSeparator className="my-2 bg-slate-100" />
+                    <DropdownMenuLabel className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      Vardiya
+                    </DropdownMenuLabel>
+                    <DropdownMenuRadioGroup value={shiftFilter} onValueChange={(value) => setShiftFilter(value as ShiftFilter)}>
+                      {(["Tümü", "Gündüz", "Akşam", "Gece", "Nöbet", "İzinli", "Dinlenme"] as ShiftFilter[]).map((item) => (
+                        <DropdownMenuRadioItem
+                          key={item}
+                          value={item}
+                          className="rounded-lg py-1.5 pl-7 pr-2 text-xs font-medium text-slate-600 transition duration-150 focus:bg-blue-50 focus:text-blue-700 data-[state=checked]:bg-blue-50 data-[state=checked]:text-blue-700"
+                        >
+                          {item}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </div>
             <div style={styles.scheduleWrap}>
               <div
+                data-schedule-grid="shadcn-weekly-schedule"
                 style={{
                   ...styles.scheduleGrid,
-                  gridTemplateColumns: `minmax(210px, 1.15fr) repeat(${activeDateCount}, minmax(0, 1fr))`,
+                  gridTemplateColumns: `minmax(188px, 0.95fr) repeat(${activeDateCount}, minmax(0, 1fr))`,
                   gridTemplateRows: `38px repeat(${rowsPerPage}, minmax(58px, 1fr))`,
                 }}
               >
                 <div style={styles.employeeHead}>Çalışanlar</div>
                 {visibleDates.map((day) => (
-                  <div key={toIsoDate(day)} style={styles.dayHead}>{formatDayLabel(day)}</div>
+                  <div key={toIsoDate(day)} style={styles.dayHead}>
+                    <strong>{formatWeekdayLabel(day)}</strong>
+                    <small style={styles.dayHeadDate}>{day.toLocaleDateString("tr-TR", { day: "numeric", month: "long" })}</small>
+                  </div>
                 ))}
 
                 {schedulePageSlots.map((row, rowIndex) => (
@@ -1159,23 +1199,41 @@ export default function DashboardPage() {
                     {row ? (
                       <>
                         <div style={styles.employeeCell}>
-                          <StaffAvatar name={row.name} index={scheduleStartIndex + rowIndex} />
-                          <span style={styles.employeeMeta}>
-                            <strong style={styles.employeeName} title={row.name}>{formatStaffDisplayName(row.name)}</strong>
-                            <small>{row.departmentName || "Hemşire"}</small>
-                          </span>
+                          <div style={styles.employeeIdentity}>
+                            <StaffAvatar name={row.name} index={scheduleStartIndex + rowIndex} />
+                            <span style={styles.employeeMeta}>
+                              <strong style={styles.employeeName} title={row.name}>{formatStaffDisplayName(row.name)}</strong>
+                              <small>{row.departmentName || "Hemşire"}</small>
+                            </span>
+                          </div>
                         </div>
                         {row.shifts.map((shift, index) => (
-                          <div key={`${row.id}-${visibleDateKeys[index]}`} style={styles.shiftCell}>
+                          <motion.div
+                            key={`${row.id}-${visibleDateKeys[index]}`}
+                            className="dashboard-shift-cell"
+                            style={styles.shiftCell}
+                            whileHover={{
+                              backgroundColor: "#f8fbff",
+                              boxShadow: "inset 0 0 0 1px rgba(191, 219, 254, 0.72)",
+                            }}
+                          >
                             <ShiftChip shift={shift} />
-                          </div>
+                          </motion.div>
                         ))}
                       </>
                     ) : (
                       <>
                         <div style={{ ...styles.employeeCell, ...styles.emptyEmployeeCell }} />
                         {visibleDates.map((day) => (
-                          <div key={`empty-${rowIndex}-${toIsoDate(day)}`} style={{ ...styles.shiftCell, ...styles.emptyShiftCell }} />
+                          <motion.div
+                            key={`empty-${rowIndex}-${toIsoDate(day)}`}
+                            className="dashboard-shift-cell"
+                            style={{ ...styles.shiftCell, ...styles.emptyShiftCell }}
+                            whileHover={{
+                              backgroundColor: "#f8fbff",
+                              boxShadow: "inset 0 0 0 1px rgba(191, 219, 254, 0.72)",
+                            }}
+                          />
                         ))}
                       </>
                     )}
@@ -1724,7 +1782,7 @@ const styles: Record<string, React.CSSProperties> = {
     height: "100%",
     minHeight: 0,
     display: "grid",
-    gridTemplateColumns: "minmax(820px, 1fr) 300px",
+    gridTemplateColumns: "minmax(820px, 1fr) 270px",
     gap: 10,
     alignItems: "stretch",
   },
@@ -1839,7 +1897,7 @@ const styles: Record<string, React.CSSProperties> = {
     boxShadow: "0 14px 30px rgba(23,37,84,0.065)",
   },
   planTitleBar: {
-    minHeight: 46,
+    minHeight: 44,
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
@@ -1854,28 +1912,30 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: 16,
     fontWeight: 750,
     letterSpacing: 0,
+    wordSpacing: "1.5px",
   },
   planHeaderControls: {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "flex-end",
-    gap: 6,
+    gap: 5,
     flexWrap: "wrap",
     flexShrink: 0,
   },
   viewToggle: {
     display: "grid",
-    gridTemplateColumns: "repeat(2, 34px)",
+    gridTemplateColumns: "repeat(2, 32px)",
     alignItems: "center",
-    width: 68,
-    borderRadius: 9,
-    border: "1px solid #dfe7f4",
+    width: 64,
+    borderRadius: 8,
+    border: "1px solid #e2e8f0",
     overflow: "hidden",
-    background: "#ffffff",
+    background: "#f8fafc",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.9)",
   },
   viewToggleActive: {
-    width: 34,
-    height: 32,
+    width: 32,
+    height: 30,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
@@ -1884,11 +1944,11 @@ const styles: Record<string, React.CSSProperties> = {
     background: "#eef4ff",
     color: "#2456e8",
     cursor: "pointer",
-    transition: "background 160ms ease, color 160ms ease",
+    transition: "transform 180ms ease, background 180ms ease, color 180ms ease, box-shadow 180ms ease",
   },
   viewToggleButton: {
-    width: 34,
-    height: 32,
+    width: 32,
+    height: 30,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
@@ -1897,7 +1957,7 @@ const styles: Record<string, React.CSSProperties> = {
     background: "#ffffff",
     color: "#31415f",
     cursor: "pointer",
-    transition: "background 160ms ease, color 160ms ease",
+    transition: "transform 180ms ease, background 180ms ease, color 180ms ease",
   },
   weekNavigator: {
     display: "flex",
@@ -1905,13 +1965,13 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     gap: 10,
     color: "#0f1b3d",
-    fontSize: 13,
-    fontWeight: 650,
+    fontSize: 12,
+    fontWeight: 560,
   },
   weekRangeLabel: {
     color: "#15213b",
-    fontSize: 13,
-    fontWeight: 650,
+    fontSize: 12,
+    fontWeight: 580,
     lineHeight: 1,
   },
   navButton: {
@@ -1919,15 +1979,16 @@ const styles: Record<string, React.CSSProperties> = {
     height: 30,
     display: "grid",
     placeItems: "center",
-    border: "none",
+    border: "1px solid transparent",
     borderRadius: 8,
     background: "transparent",
     color: "#62708c",
     cursor: "pointer",
-    transition: "transform 160ms ease, background 160ms ease, color 160ms ease, box-shadow 160ms ease",
+    transition: "transform 180ms ease, background 180ms ease, color 180ms ease, box-shadow 180ms ease, border-color 180ms ease",
   },
   navButtonHover: {
     background: "#eef4ff",
+    borderColor: "#dbe7ff",
     color: "#1d4ed8",
     transform: "translateY(-1px)",
     boxShadow: "0 8px 18px rgba(37, 99, 235, 0.14)",
@@ -2035,19 +2096,21 @@ const styles: Record<string, React.CSSProperties> = {
   },
   scheduleGrid: {
     height: "100%",
-    minHeight: 330,
+    minHeight: 338,
     width: "100%",
     minWidth: 0,
     display: "grid",
-    gridTemplateColumns: "minmax(210px, 1.15fr) repeat(7, minmax(0, 1fr))",
+    gridTemplateColumns: "minmax(188px, 0.95fr) repeat(7, minmax(0, 1fr))",
+    background: "#f8fbff",
   },
   employeeHead: {
     minHeight: 38,
     display: "flex",
     alignItems: "center",
-    padding: "0 20px",
-    borderRight: "1px solid #edf2f7",
-    borderBottom: "1px solid #edf2f7",
+    padding: "0 14px",
+    borderRight: "1px solid #e6edf7",
+    borderBottom: "1px solid #e6edf7",
+    background: "linear-gradient(180deg,#ffffff 0%,#f8fbff 100%)",
     color: "#0f1b3d",
     fontSize: 12,
     fontWeight: 700,
@@ -2056,11 +2119,20 @@ const styles: Record<string, React.CSSProperties> = {
     minHeight: 38,
     display: "grid",
     placeItems: "center",
-    borderRight: "1px solid #edf2f7",
-    borderBottom: "1px solid #edf2f7",
-    color: "#22304c",
-    fontSize: 12,
-    fontWeight: 700,
+    alignContent: "center",
+    gap: 2,
+    borderRight: "1px solid #e6edf7",
+    borderBottom: "1px solid #e6edf7",
+    background: "linear-gradient(180deg,#ffffff 0%,#f8fbff 100%)",
+    color: "#15213b",
+    fontSize: 11,
+    fontWeight: 560,
+  },
+  dayHeadDate: {
+    color: "#8190aa",
+    fontSize: 10.5,
+    fontWeight: 500,
+    lineHeight: 1,
   },
   scheduleRowContents: {
     display: "contents",
@@ -2069,24 +2141,30 @@ const styles: Record<string, React.CSSProperties> = {
     minHeight: 58,
     display: "flex",
     alignItems: "center",
-    padding: "0 16px",
-    borderRight: "1px solid #edf2f7",
-    borderBottom: "1px solid #edf2f7",
+    padding: "0 12px",
+    borderRight: "1px solid #e6edf7",
+    borderBottom: "1px solid #edf2f8",
+    background: "rgba(255,255,255,0.92)",
     color: "#15233f",
     fontSize: 12,
-    fontWeight: 700,
+    fontWeight: 650,
+  },
+  employeeIdentity: {
+    minWidth: 0,
+    display: "flex",
+    alignItems: "center",
     gap: 10,
   },
   staffAvatar: {
-    width: 32,
-    height: 32,
+    width: 34,
+    height: 34,
     display: "grid",
     placeItems: "center",
     borderRadius: "50%",
     color: "#ffffff",
-    fontSize: 11,
-    fontWeight: 900,
-    boxShadow: "0 6px 14px rgba(15,23,42,.12)",
+    fontSize: 10,
+    fontWeight: 800,
+    boxShadow: "0 10px 22px rgba(37,99,235,.14), inset 0 1px 0 rgba(255,255,255,.45)",
     flexShrink: 0,
   },
   employeeMeta: {
@@ -2099,18 +2177,27 @@ const styles: Record<string, React.CSSProperties> = {
     overflow: "hidden",
     WebkitBoxOrient: "vertical",
     WebkitLineClamp: 2,
-    lineHeight: 1.18,
+    color: "#10204a",
+    fontSize: 12,
+    fontWeight: 750,
+    lineHeight: 1.14,
   },
   emptyEmployeeCell: {
-    background: "#ffffff",
+    background: "rgba(255,255,255,0.92)",
   },
   shiftCell: {
     minHeight: 0,
     display: "grid",
     placeItems: "center",
-    padding: 7,
-    borderRight: "1px solid #edf2f7",
-    borderBottom: "1px solid #edf2f7",
+    padding: "5px 5px",
+    borderRight: "1px solid #edf2f8",
+    borderBottom: "1px solid #edf2f8",
+    background: "#ffffff",
+    transition: "background 180ms ease, box-shadow 180ms ease",
+  },
+  shiftCellHover: {
+    background: "#f8fbff",
+    boxShadow: "inset 0 0 0 1px rgba(191, 219, 254, 0.72)",
   },
   emptyShiftCell: {
     background: "#ffffff",
@@ -2118,33 +2205,51 @@ const styles: Record<string, React.CSSProperties> = {
   shiftChip: {
     width: "100%",
     height: "100%",
-    minHeight: 34,
+    minHeight: 48,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    borderRadius: 8,
+    border: "1px solid rgba(255,255,255,0.72)",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,.78), 0 8px 18px rgba(15,23,42,.035)",
+    fontSize: 10,
+    fontWeight: 560,
+    textAlign: "left",
+  },
+  shiftChipIcon: {
     display: "grid",
     placeItems: "center",
-    alignContent: "center",
-    gap: 0,
-    borderRadius: 6,
-    fontSize: 11,
-    fontWeight: 700,
-    textAlign: "center",
+    flexShrink: 0,
+    opacity: 0.94,
+  },
+  shiftChipCopy: {
+    minWidth: 0,
+    display: "grid",
+    justifyItems: "start",
+    gap: 2,
   },
   shiftChipTitle: {
-    lineHeight: 1.12,
+    fontSize: 10,
+    fontWeight: 620,
+    lineHeight: 1,
   },
   shiftChipTime: {
-    lineHeight: 1.1,
+    fontSize: 9,
+    fontWeight: 540,
+    lineHeight: 1,
   },
   planFooter: {
-    minHeight: 44,
+    minHeight: 36,
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-    padding: "0 16px",
+    padding: "0 14px",
     borderTop: "1px solid #edf2f7",
     color: "#71809e",
-    fontSize: 12,
-    fontWeight: 650,
+    fontSize: 11,
+    fontWeight: 600,
   },
   paginationControls: {
     display: "inline-flex",

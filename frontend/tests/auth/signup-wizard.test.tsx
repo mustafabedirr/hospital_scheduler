@@ -22,6 +22,9 @@ describe("SignupWizard", () => {
   it("gömülü kayıt panelinde input, stepper ve aksiyonları shadcn ritmiyle sunar", () => {
     render(<SignupWizard embedded />);
 
+    expect(screen.getByTestId("signup-embedded-card")).toHaveClass("border-0", "bg-transparent", "p-0", "shadow-none");
+    expect(screen.getByTestId("signup-embedded-content")).toHaveClass("overflow-visible", "px-1", "py-1");
+    expect(screen.getByTestId("signup-embedded-content")).not.toHaveClass("overflow-y-auto");
     expect(screen.getByRole("navigation", { name: "Kayıt adımları" })).toBeVisible();
     expect(screen.getByRole("progressbar", { name: "Kayıt ilerlemesi" })).toHaveClass("h-[3px]", "rounded-full");
     expect(screen.queryByRole("button", { name: "Hesap Oluşturma: Aktif" })).not.toBeInTheDocument();
@@ -43,5 +46,29 @@ describe("SignupWizard", () => {
     expect(container.querySelector("[data-signup-password-row='true']")).toHaveClass("grid-cols-2");
     expect(screen.getByLabelText("Şifre")).toBeVisible();
     expect(screen.getByLabelText("Şifre (Tekrar)")).toBeVisible();
+  });
+
+  it("amaç ve bilgi adımlarında kompakt açıklama ve shadcn dropdown yapısı kullanır", async () => {
+    const user = userEvent.setup();
+
+    render(<SignupWizard embedded />);
+
+    await user.type(screen.getByLabelText("Ad Soyad"), "Ayse Yilmaz");
+    await user.type(screen.getByLabelText("E-posta"), "ayse@example.com");
+    await user.type(screen.getByLabelText("Şifre"), "password123");
+    await user.type(screen.getByLabelText("Şifre (Tekrar)"), "password123");
+    await user.click(screen.getByRole("button", { name: /Devam Et/ }));
+
+    expect(await screen.findByRole("heading", { name: "Amaç seçin" })).toBeInTheDocument();
+    expect(screen.queryByText(/Sistemi hangi bağlamda kullanacağınızı seçin/)).not.toBeInTheDocument();
+    expect(screen.getByText("Takvim ve tercih yönetimi.")).toBeInTheDocument();
+    expect(screen.getByText("Birim ve vardiya yönetimi.")).toBeInTheDocument();
+    expect(screen.getByText("Davet koduyla katılın.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Bireysel Kullanım" }));
+    await user.click(screen.getByRole("button", { name: /Devam Et/ }));
+
+    expect(await screen.findByRole("button", { name: "Karma" })).toHaveAttribute("aria-haspopup", "listbox");
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 });

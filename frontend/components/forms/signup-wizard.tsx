@@ -12,6 +12,7 @@ import {
   CalendarClock,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock3,
   ClipboardList,
   Eye,
@@ -29,8 +30,10 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { register, type RegisterPayload } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
 
@@ -74,19 +77,19 @@ const PURPOSE_CARDS: Array<{
   {
     id: "personal",
     title: "Bireysel Kullanım",
-    description: "Kendi takviminizi, tercihlerinizi ve listenizi yönetirsiniz.",
+    description: "Takvim ve tercih yönetimi.",
     icon: User,
   },
   {
     id: "manager",
     title: "Birim Yönetimi",
-    description: "Birim kurar, vardiya tipleri ve plan akışını yönetirsiniz.",
+    description: "Birim ve vardiya yönetimi.",
     icon: Building2,
   },
   {
     id: "invite",
     title: "Davet ile Katılım",
-    description: "Mevcut birime davet kodu ile çalışan olarak katılırsınız.",
+    description: "Davet koduyla katılın.",
     icon: Users,
   },
 ] as const;
@@ -338,10 +341,10 @@ export default function SignupWizard({ embedded = false, onRequestLogin }: Signu
         <div className={cn(embedded ? "flex min-h-0 flex-1 flex-col" : "relative shrink-0")} style={embedded ? undefined : frameStyle}>
           <div className={cn(embedded ? "flex min-h-0 flex-1 flex-col" : "absolute left-0 top-0")} style={embedded ? undefined : canvasStyle}>
             <section className={cn(
-              "relative z-10 overflow-hidden",
+              "relative z-10",
               embedded
-                ? "flex min-h-0 flex-1 flex-col bg-transparent"
-                : "grid h-[720px] w-[1060px] grid-cols-[0.92fr_0.69fr] rounded-[26px] border border-[#dfe8ff] bg-white/18 shadow-[0_22px_56px_rgba(53,85,176,0.14)] backdrop-blur-[12px]",
+                ? "flex min-h-0 flex-1 flex-col overflow-visible bg-transparent"
+                : "grid h-[720px] w-[1060px] grid-cols-[0.92fr_0.69fr] overflow-hidden rounded-[26px] border border-[#dfe8ff] bg-white/18 shadow-[0_22px_56px_rgba(53,85,176,0.14)] backdrop-blur-[12px]",
             )}>
           {!embedded && <Image
             src="/images/signup/signup-background.png"
@@ -428,7 +431,7 @@ export default function SignupWizard({ embedded = false, onRequestLogin }: Signu
 
           <section className={cn(
             "relative flex min-w-0 flex-col",
-            embedded ? "min-h-0 flex-1" : "-translate-x-2 bg-white/14 px-5 py-5",
+            embedded ? "min-h-0 flex-1 overflow-visible" : "-translate-x-2 bg-white/14 px-5 py-5",
           )}>
             <SignupStepper
               currentStep={step}
@@ -437,12 +440,19 @@ export default function SignupWizard({ embedded = false, onRequestLogin }: Signu
               onStepSelect={selectStep}
             />
 
-            <div className={cn(
-              "flex min-h-0 flex-col overflow-hidden",
+            <Card data-testid={embedded ? "signup-embedded-card" : undefined} className={cn(
+              "flex min-h-0 flex-col",
               embedded
-                ? "rounded-none border-0 bg-transparent px-0 pb-0 pt-1 shadow-none"
+                ? "overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none"
                 : "rounded-[22px] border border-[#dfe8ff] bg-white/90 px-4 pb-2.5 pt-4 shadow-[0_18px_42px_rgba(53,85,176,0.08)]",
             )}>
+              <CardContent
+                data-testid={embedded ? "signup-embedded-content" : undefined}
+                className={cn(
+                  "p-0",
+                  embedded && "overflow-visible px-1 py-1",
+                )}
+              >
               {createdUsername ? (
                 <div className="flex h-full flex-col justify-center">
                   <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#e9f1ff] text-[#2759e7]">
@@ -507,14 +517,14 @@ export default function SignupWizard({ embedded = false, onRequestLogin }: Signu
                               ? "Bilgileri tamamlayın"
                               : "Kaydı gözden geçirin"}
                         </h2>
-                        <p className="mt-1.5 text-[13px] leading-5 text-slate-500">
-                          {step === 2 &&
-                            "Sistemi hangi bağlamda kullanacağınızı seçin. Sonraki adımlar bu seçime göre şekillenir."}
-                          {step === 3 &&
-                            "Seçtiğiniz kullanım amacına göre gerekli alanları tamamlayın."}
-                          {step === 4 &&
-                            "Kayıt tamamlanmadan önce seçtiğiniz akışı ve hesap özetini kontrol edin."}
-                        </p>
+                        {step !== 2 ? (
+                          <p className="mt-1.5 text-[13px] leading-5 text-slate-500">
+                            {step === 3 &&
+                              "Seçtiğiniz kullanım amacına göre gerekli alanları tamamlayın."}
+                            {step === 4 &&
+                              "Kayıt tamamlanmadan önce seçtiğiniz akışı ve hesap özetini kontrol edin."}
+                          </p>
+                        ) : null}
                       </div>
                     )}
 
@@ -585,6 +595,7 @@ export default function SignupWizard({ embedded = false, onRequestLogin }: Signu
                             <button
                               key={item.id}
                               type="button"
+                              aria-label={item.title}
                               onClick={() => setField("purpose", item.id)}
                               className={cn(
                                 "flex items-center gap-3 rounded-[12px] border p-3 text-left transition-all duration-200",
@@ -819,7 +830,8 @@ export default function SignupWizard({ embedded = false, onRequestLogin }: Signu
                   </div>
                 </form>
               )}
-            </div>
+              </CardContent>
+            </Card>
 
             {!embedded && <div className="mt-3 grid grid-cols-3 gap-2 rounded-[18px] border border-[#e6ecfb] bg-white/82 px-3 py-2.5">
               {FOOTER_FEATURES.map((item) => {
@@ -926,15 +938,47 @@ function SelectField({
   options: string[];
 }) {
   return (
-    <select
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className={cn(authFieldControlClass, "w-full pl-12 pr-3 outline-none")}
-    >
-      {options.map((option) => (
-        <option key={option}>{option}</option>
-      ))}
-    </select>
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={value}
+          aria-haspopup="listbox"
+          className={cn(
+            authFieldControlClass,
+            "w-full justify-between pl-12 pr-3 text-left font-medium hover:bg-white",
+          )}
+        >
+          <span className="truncate">{value}</span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-[--radix-popover-trigger-width] rounded-[12px] border-[#dde4f2] p-1 shadow-[0_18px_44px_rgba(54,69,126,0.16)]"
+      >
+        <div role="listbox" aria-label="Seçenekler" className="grid gap-1">
+          {options.map((option) => (
+            <PopoverClose asChild key={option}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={option === value}
+                onClick={() => onChange(option)}
+                className={cn(
+                  "flex w-full items-center justify-between rounded-[9px] px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-[#f4f6ff]",
+                  option === value && "bg-[#eef2ff] text-[#4453f4]",
+                )}
+              >
+                <span>{option}</span>
+                {option === value ? <Check className="h-4 w-4" /> : null}
+              </button>
+            </PopoverClose>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 

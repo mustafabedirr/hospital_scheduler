@@ -14,16 +14,19 @@ import {
   Plus,
   BriefcaseBusiness,
   ClipboardList,
-  MoreHorizontal,
   RefreshCw,
-  TrendingUp,
   Tag,
   Trash2,
   UserRound,
   Users,
   X,
 } from "lucide-react";
+import { PageTopbarActions } from "@/components/layout/page-topbar-actions";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiClient } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 type ShiftRow = {
   id: number;
@@ -83,6 +86,7 @@ type FilterDropdownProps = {
   value: string;
   options: DropdownOption[];
   ariaLabel: string;
+  icon: ReactNode;
   width?: number;
   onChange: (value: string) => void;
 };
@@ -244,41 +248,32 @@ function ModalDropdown({
   );
 }
 
-function FilterDropdown({ value, options, ariaLabel, width, onChange }: FilterDropdownProps) {
+function FilterDropdown({ value, options, ariaLabel, icon, width, onChange }: FilterDropdownProps) {
   const [open, setOpen] = useState(false);
   const selectedOption = options.find((option) => option.value === value) ?? options[0];
 
   return (
-    <div
-      style={{ ...styles.filterDropdown, ...(width ? { width, minWidth: width } : {}) }}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          setOpen(false);
-        }
-      }}
-    >
-      <button
-        type="button"
-        className="shift-filter-control shift-filter-dropdown-button"
-        style={styles.filterDropdownButton}
-        onClick={() => setOpen((current) => !current)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={`${ariaLabel}: ${selectedOption?.label ?? "Tümü"}`}
-      >
-        <span style={styles.filterDropdownValue}>{selectedOption?.label ?? "Tümü"}</span>
-        <span
-          style={{
-            ...styles.filterDropdownChevron,
-            transform: open ? "rotate(180deg)" : "rotate(0deg)",
-          }}
-        >
-          <ChevronDown size={15} />
-        </span>
-      </button>
-
-      {open ? (
-        <div style={styles.filterDropdownMenu} role="listbox">
+    <Popover open={open} onOpenChange={setOpen}>
+      <div style={{ ...styles.filterDropdown, ...(width ? { width, minWidth: width } : {}) }}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            className="shift-filter-control h-9 w-full justify-between rounded-lg border-slate-200 bg-white text-xs font-bold shadow-none"
+            style={styles.filterDropdownButton}
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            aria-label={`${ariaLabel}: ${selectedOption?.label ?? "Tümü"}`}
+          >
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <span className="shrink-0 text-indigo-600">{icon}</span>
+              <span style={styles.filterDropdownValue}>{selectedOption?.label ?? "Tümü"}</span>
+            </span>
+            <ChevronDown className={cn("size-4 shrink-0 text-slate-400 transition-transform", open ? "rotate-180" : "")} />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-56 rounded-lg border-slate-200 bg-white p-1 shadow-lg">
+          <div role="listbox">
           {options.map((option) => {
             const selected = option.value === value;
 
@@ -286,11 +281,10 @@ function FilterDropdown({ value, options, ariaLabel, width, onChange }: FilterDr
               <button
                 key={option.value}
                 type="button"
-                className="shift-filter-dropdown-option"
-                style={{
-                  ...styles.filterDropdownItem,
-                  ...(selected ? styles.filterDropdownItemActive : {}),
-                }}
+                className={cn(
+                  "flex h-9 w-full items-center justify-between rounded-md px-2.5 text-left text-sm font-semibold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700",
+                  selected ? "bg-indigo-50 text-indigo-700" : ""
+                )}
                 onClick={() => {
                   onChange(option.value);
                   setOpen(false);
@@ -299,13 +293,14 @@ function FilterDropdown({ value, options, ariaLabel, width, onChange }: FilterDr
                 aria-selected={selected}
               >
                 <span>{option.label}</span>
-                {selected ? <Check size={14} /> : null}
+                {selected ? <Check className="size-4 shrink-0" /> : null}
               </button>
             );
           })}
-        </div>
-      ) : null}
-    </div>
+          </div>
+        </PopoverContent>
+      </div>
+    </Popover>
   );
 }
 
@@ -389,6 +384,55 @@ export default function ShiftsPage() {
     );
   }, [rows]);
 
+  const selectedDeptName = useMemo(() => {
+    if (!departmentFilter) return "Tümü";
+    const d = departments.find((dep) => String(dep.id) === departmentFilter);
+    return d ? d.name : "Tümü";
+  }, [departmentFilter, departments]);
+
+  const summaryStats = [
+    {
+      label: "Toplam Vardiya",
+      value: counts.total,
+      note: "Filtreye uyan satır",
+      icon: ClipboardList,
+      iconClassName: "bg-indigo-50 text-indigo-600",
+      barClassName: "bg-indigo-100",
+      fillClassName: "bg-indigo-600",
+      fillWidth: "100%",
+    },
+    {
+      label: "Seçili Birim",
+      value: selectedDeptName,
+      note: "Birim kapsamı",
+      icon: BriefcaseBusiness,
+      iconClassName: "bg-emerald-50 text-emerald-600",
+      barClassName: "bg-emerald-100",
+      fillClassName: "bg-emerald-600",
+      fillWidth: departmentFilter ? "72%" : "100%",
+    },
+    {
+      label: "Durum",
+      value: statusFilter ? statusLabelTr[statusFilter] || statusFilter : "Tümü",
+      note: "Aktif filtre durumu",
+      icon: Filter,
+      iconClassName: "bg-amber-50 text-amber-600",
+      barClassName: "bg-amber-100",
+      fillClassName: "bg-amber-500",
+      fillWidth: statusFilter ? "72%" : "100%",
+    },
+    {
+      label: "Planlanan",
+      value: counts.planned,
+      note: "Taslak vardiya",
+      icon: CalendarDays,
+      iconClassName: "bg-violet-50 text-violet-600",
+      barClassName: "bg-violet-100",
+      fillClassName: "bg-violet-600",
+      fillWidth: counts.total ? `${Math.max(8, Math.round((counts.planned / counts.total) * 100))}%` : "8%",
+    },
+  ];
+
   const performBulk = async (action: "approve" | "delete") => {
     const payload = {
       departmentId: departmentFilter || undefined,
@@ -424,12 +468,6 @@ export default function ShiftsPage() {
       setError(err instanceof Error ? err.message : "Silme işlemi başarısız.");
     }
   };
-
-  const selectedDeptName = useMemo(() => {
-    if (!departmentFilter) return "Tümü";
-    const d = departments.find((dep) => String(dep.id) === departmentFilter);
-    return d ? d.name : "Tümü";
-  }, [departmentFilter, departments]);
 
   const filteredStaffOptions = useMemo(() => {
     if (!newAssignment.departmentId) {
@@ -765,7 +803,6 @@ export default function ShiftsPage() {
 
           .shift-filter-control {
             transition:
-              transform 160ms ease,
               border-color 160ms ease,
               box-shadow 160ms ease,
               background 160ms ease,
@@ -773,10 +810,9 @@ export default function ShiftsPage() {
           }
 
           .shift-filter-control:hover {
-            transform: translateY(-1px);
-            border-color: #a8bbff !important;
-            background: linear-gradient(135deg, #ffffff 0%, #f6f9ff 100%) !important;
-            box-shadow: 0 10px 24px rgba(37, 99, 235, 0.10) !important;
+            border-color: #cbd5e1 !important;
+            background: #f8fafc !important;
+            color: #0f172a !important;
           }
 
           .shift-filter-control:focus {
@@ -787,7 +823,6 @@ export default function ShiftsPage() {
           }
 
           .shift-filter-control:active {
-            transform: translateY(0) scale(0.985);
             background: #eef4ff !important;
           }
 
@@ -798,42 +833,36 @@ export default function ShiftsPage() {
 
           .shift-filter-dropdown-option {
             transition:
-              transform 150ms ease,
               background 150ms ease,
               color 150ms ease;
           }
 
           .shift-filter-dropdown-option:hover {
-            transform: translateX(2px);
-            background: linear-gradient(135deg, #eef4ff 0%, #ffffff 100%) !important;
-            color: #2456e8 !important;
+            background: #eef2ff !important;
+            color: #3730a3 !important;
           }
 
           .shift-filter-dropdown-option:active {
-            transform: translateX(1px) scale(0.99);
+            background: #e0e7ff !important;
           }
 
           .shift-filter-button {
             transition:
-              transform 160ms ease,
               box-shadow 160ms ease,
               filter 160ms ease;
           }
 
           .shift-filter-button:hover {
-            transform: translateY(-1px);
-            filter: brightness(1.03);
-            box-shadow: 0 10px 22px rgba(74,108,247,0.28) !important;
+            background: #f8fafc !important;
+            color: #334155 !important;
           }
 
           .shift-filter-button:active {
-            transform: translateY(0) scale(0.985);
             filter: brightness(0.98);
           }
 
           .shift-bulk-action {
             transition:
-              transform 160ms ease,
               filter 160ms ease,
               box-shadow 160ms ease,
               border-color 160ms ease,
@@ -841,13 +870,10 @@ export default function ShiftsPage() {
           }
 
           .shift-bulk-action:hover:not(:disabled) {
-            transform: translateY(-1px);
             filter: brightness(1.02);
-            box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12) !important;
           }
 
           .shift-bulk-action:active:not(:disabled) {
-            transform: translateY(0) scale(0.98);
             filter: brightness(0.97);
           }
 
@@ -931,102 +957,50 @@ export default function ShiftsPage() {
     />
     <main data-graphic-language="shadcn-ops" style={styles.main}>
       <section style={styles.pageShell}>
-      <header style={styles.pageHeader}>
-        <div style={styles.pageTitleGroup}>
-          <h1 style={styles.pageTitle}>Vardiya Yönetimi</h1>
-          <p style={styles.pageDescription}>
-            Filtreye uyan vardiya kayıtlarını inceleyin, toplu işlemleri yürütün ve yeni atama ekleyin.
-          </p>
-        </div>
-        <div style={styles.pageActions}>
-          <button type="button" className="shift-bulk-action" style={styles.headerSecondaryButton} onClick={handleExcelExport}>
-            <Download size={16} />
-            Excel çıktısı
-          </button>
-          <button type="button" className="shift-bulk-action" style={styles.headerPrimaryButton} onClick={openCreateModal}>
-            <Plus size={16} />
-            Yeni vardiya
-          </button>
-        </div>
-      </header>
+      <PageTopbarActions
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 rounded-lg border-slate-200 bg-white px-4 text-xs font-bold shadow-sm"
+              onClick={handleExcelExport}
+            >
+              <Download className="size-4" />
+              Excel çıktısı
+            </Button>
+            <Button type="button" className="h-9 rounded-lg px-4 text-xs font-bold shadow-sm" onClick={openCreateModal}>
+              <Plus className="size-4" />
+              Yeni vardiya
+            </Button>
+          </>
+        }
+      />
 
-      <section style={styles.statsRow}>
-        <div style={{ ...styles.statCard, ...styles.statCardBlue }}>
-          <span style={{ ...styles.statMiniBadge, ...styles.statMiniBadgeBlue }}>
-            <TrendingUp size={14} />
-          </span>
-          <div style={styles.statCardBody}>
-            <span style={{ ...styles.statIconBox, ...styles.statIconBlue }}>
-              <ClipboardList size={22} />
-            </span>
-            <div style={styles.statContent}>
-              <p style={styles.statLabel}>Toplam Vardiya</p>
-              <p style={styles.statValue}>{counts.total}</p>
-              <p style={styles.statDesc}>Filtreye uyan satır</p>
-            </div>
-          </div>
-          <div style={{ ...styles.statBar, ...styles.statBarBlue }}>
-            <span style={{ ...styles.statBarFill, background: "#4c5bf6", width: "100%" }} />
-          </div>
-        </div>
-        <div style={{ ...styles.statCard, ...styles.statCardGreen }}>
-          <span style={{ ...styles.statMiniBadge, ...styles.statMiniBadgeGreen }}>
-            <Check size={14} />
-          </span>
-          <div style={styles.statCardBody}>
-            <span style={{ ...styles.statIconBox, ...styles.statIconGreen }}>
-              <BriefcaseBusiness size={22} />
-            </span>
-            <div style={styles.statContent}>
-              <p style={styles.statLabel}>Seçili Birim</p>
-              <p style={styles.statValue}>{selectedDeptName}</p>
-              <p style={styles.statDesc}>Birim kapsamı</p>
-            </div>
-          </div>
-          <div style={{ ...styles.statBar, ...styles.statBarGreen }}>
-            <span style={{ ...styles.statBarFill, background: "#10b981", width: departmentFilter ? "72%" : "100%" }} />
-          </div>
-        </div>
-        <div style={{ ...styles.statCard, ...styles.statCardAmber }}>
-          <span style={{ ...styles.statMiniBadge, ...styles.statMiniBadgeAmber }}>
-            <MoreHorizontal size={14} />
-          </span>
-          <div style={styles.statCardBody}>
-            <span style={{ ...styles.statIconBox, ...styles.statIconAmber }}>
-              <Filter size={22} />
-            </span>
-            <div style={styles.statContent}>
-              <p style={styles.statLabel}>Durum</p>
-              <p style={styles.statValue}>
-                {statusFilter ? statusLabelTr[statusFilter] || statusFilter : "Tümü"}
-              </p>
-              <p style={styles.statDesc}>Aktif filtre durumu</p>
-            </div>
-          </div>
-          <div style={{ ...styles.statBar, ...styles.statBarAmber }}>
-            <span style={{ ...styles.statBarFill, background: "#f59e0b", width: statusFilter ? "72%" : "100%" }} />
-          </div>
-        </div>
-        <div style={{ ...styles.statCard, ...styles.statCardPurple }}>
-          <span style={{ ...styles.statMiniBadge, ...styles.statMiniBadgePurple }}>
-            <CalendarDays size={14} />
-          </span>
-          <div style={styles.statCardBody}>
-            <span style={{ ...styles.statIconBox, ...styles.statIconPurple }}>
-              <CalendarDays size={22} />
-            </span>
-            <div style={styles.statContent}>
-              <p style={styles.statLabel}>Planlanan</p>
-              <p style={styles.statValue}>
-                {counts.planned}
-              </p>
-              <p style={styles.statDesc}>Taslak vardiya</p>
-            </div>
-          </div>
-          <div style={{ ...styles.statBar, ...styles.statBarPurple }}>
-            <span style={{ ...styles.statBarFill, background: "#6366f1", width: counts.total ? `${Math.max(8, Math.round((counts.planned / counts.total) * 100))}%` : "8%" }} />
-          </div>
-        </div>
+      <section style={styles.statsRow} aria-label="Vardiya özeti">
+        {summaryStats.map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <Card key={item.label} className="overflow-hidden rounded-xl border-slate-200/90 bg-white shadow-sm">
+              <CardHeader className="p-0">
+                <div className="grid min-h-[86px] grid-cols-[44px_1fr] gap-3 px-4 py-3">
+                  <span className={cn("grid size-11 place-items-center rounded-lg shadow-sm", item.iconClassName)}>
+                    <Icon className="size-5" />
+                  </span>
+                  <div className="min-w-0 self-center">
+                    <p className="truncate text-xs font-bold text-slate-500">{item.label}</p>
+                    <p className="font-data mt-1 truncate text-[22px] font-extrabold leading-none text-slate-950">{item.value}</p>
+                    <p className="mt-1 truncate text-xs font-semibold text-slate-500">{item.note}</p>
+                  </div>
+                </div>
+                <div className={cn("mx-4 mb-3 h-0.5 rounded-full", item.barClassName)}>
+                  <div className={cn("h-full rounded-full", item.fillClassName)} style={{ width: item.fillWidth }} />
+                </div>
+              </CardHeader>
+            </Card>
+          );
+        })}
       </section>
 
       {error && (
@@ -1038,10 +1012,15 @@ export default function ShiftsPage() {
           <div style={styles.tableTitleRow}>
             <h2 style={styles.tableTitle}>Vardiya Tablosu</h2>
           </div>
-          <div style={styles.tableHeaderControls}>
+          <div
+            data-testid="shifts-table-toolbar"
+            className="shifts-table-header-controls grid grid-cols-[154px_132px_auto_auto_auto] items-center gap-2 max-xl:grid-cols-[148px_128px_auto_auto_auto] max-lg:w-full max-lg:grid-cols-1"
+            style={styles.tableHeaderControls}
+          >
             <FilterDropdown
               value={departmentFilter}
               ariaLabel="Birim filtresi"
+              icon={<BriefcaseBusiness className="size-4" />}
               width={154}
               onChange={setDepartmentFilter}
               options={[
@@ -1055,6 +1034,7 @@ export default function ShiftsPage() {
             <FilterDropdown
               value={statusFilter}
               ariaLabel="Durum filtresi"
+              icon={<Filter className="size-4" />}
               width={132}
               onChange={(nextValue) => setStatusFilter(nextValue as typeof statusFilter)}
               options={[
@@ -1066,32 +1046,29 @@ export default function ShiftsPage() {
             />
             <button
               type="button"
-              className="shift-bulk-action"
+              className="shift-bulk-action inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60"
               onClick={() => void performBulk("approve")}
               disabled={savingBulk !== null}
-              style={styles.bulkApprove}
             >
-              <Check size={15} />
+              <Check className="size-4" />
               Taslakları onayla
             </button>
             <button
               type="button"
-              className="shift-bulk-action"
+              className="shift-bulk-action inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60"
               onClick={() => void performBulk("delete")}
               disabled={savingBulk !== null}
-              style={styles.bulkDelete}
             >
-              <Trash2 size={15} />
+              <Trash2 className="size-4" />
               Temizle
             </button>
             <button
               type="button"
-              className="shift-filter-button"
+              className="shift-filter-button inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 shadow-none transition hover:bg-slate-50 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
               onClick={() => void load()}
-              style={styles.refreshButton}
               aria-label="Vardiyaları yenile"
             >
-              <RefreshCw size={15} />
+              <RefreshCw className="size-4" />
             </button>
           </div>
         </div>
@@ -1628,37 +1605,37 @@ const styles: Record<string, React.CSSProperties> = {
     flexWrap: "wrap",
   },
   headerSecondaryButton: {
-    height: 44,
+    height: 40,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    borderRadius: 12,
+    borderRadius: 10,
     border: "1px solid #dbe6f5",
     background: "#ffffff",
     color: "#243754",
     padding: "0 16px",
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: 800,
     cursor: "pointer",
-    boxShadow: "0 8px 20px rgba(15, 23, 42, 0.05)",
+    boxShadow: "none",
     whiteSpace: "nowrap" as const,
   },
   headerPrimaryButton: {
-    height: 44,
+    height: 40,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    borderRadius: 12,
+    borderRadius: 10,
     border: "1px solid #3946f3",
     background: "linear-gradient(135deg, #4c5bf6 0%, #3946f3 100%)",
     color: "#ffffff",
     padding: "0 18px",
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: 800,
     cursor: "pointer",
-    boxShadow: "0 12px 26px rgba(57, 70, 243, 0.22)",
+    boxShadow: "0 8px 18px rgba(57, 70, 243, 0.18)",
     whiteSpace: "nowrap" as const,
   },
 
@@ -1873,19 +1850,19 @@ const styles: Record<string, React.CSSProperties> = {
     flex: "0 0 auto",
   },
   filterDropdownButton: {
-    height: 40,
+    height: 36,
     width: "100%",
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
-    borderRadius: 10,
-    border: "1px solid #dbe6f5",
-    padding: "0 8px 0 12px",
+    borderRadius: 8,
+    border: "1px solid #e2e8f0",
+    padding: "0 12px",
     fontSize: 12,
     fontWeight: 700,
-    color: "#243754",
-    background: "linear-gradient(135deg, #ffffff 0%, #f8fbff 100%)",
+    color: "#1e293b",
+    background: "#ffffff",
     fontFamily: "inherit",
     outline: "none",
     boxShadow: "none",
@@ -1906,7 +1883,7 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: "center",
     flex: "0 0 auto",
     color: "#64748b",
-    background: "rgba(239, 246, 255, 0.72)",
+    background: "#f1f5f9",
     border: "1px solid transparent",
     transition: "transform 160ms ease, background 160ms ease, color 160ms ease",
   },
@@ -1915,13 +1892,12 @@ const styles: Record<string, React.CSSProperties> = {
     left: 0,
     right: 0,
     top: "calc(100% + 6px)",
-    zIndex: 30,
+    zIndex: 90,
     padding: 5,
-    borderRadius: 14,
+    borderRadius: 10,
     border: "1px solid #dbe6f5",
     background: "rgba(255,255,255,0.98)",
-    boxShadow: "0 18px 40px rgba(15,23,42,0.14)",
-    backdropFilter: "blur(12px)",
+    boxShadow: "0 18px 40px rgba(15,23,42,0.12)",
     animation: "shiftDropdownIn 160ms ease both",
   },
   filterDropdownItem: {
@@ -2017,7 +1993,7 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    minHeight: 38,
+    height: 40,
     padding: "0 12px",
     fontSize: 12,
     fontWeight: 800,
@@ -2026,7 +2002,7 @@ const styles: Record<string, React.CSSProperties> = {
     border: "none",
     borderRadius: 10,
     cursor: "pointer",
-    boxShadow: "0 8px 18px rgba(5, 150, 105, 0.20)",
+    boxShadow: "0 8px 18px rgba(5, 150, 105, 0.16)",
     whiteSpace: "nowrap" as const,
   },
   bulkDelete: {
@@ -2034,7 +2010,7 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    minHeight: 38,
+    height: 40,
     padding: "0 12px",
     fontSize: 12,
     fontWeight: 800,
@@ -2043,7 +2019,7 @@ const styles: Record<string, React.CSSProperties> = {
     border: "none",
     borderRadius: 10,
     cursor: "pointer",
-    boxShadow: "0 8px 18px rgba(220, 38, 38, 0.18)",
+    boxShadow: "0 8px 18px rgba(220, 38, 38, 0.14)",
     whiteSpace: "nowrap" as const,
   },
   bulkExcel: {
@@ -2083,11 +2059,12 @@ const styles: Record<string, React.CSSProperties> = {
 
   /* ── table ── */
   tableSection: {
+    position: "relative",
     background: "rgba(255,255,255,0.95)",
     borderRadius: 18,
     border: "1px solid rgba(218,226,244,0.96)",
     boxShadow: "0 18px 42px rgba(23,37,84,0.08)",
-    overflow: "hidden",
+    overflow: "visible",
     flex: 1,
     minHeight: 0,
     display: "flex",
@@ -2102,6 +2079,9 @@ const styles: Record<string, React.CSSProperties> = {
     borderBottom: "1px solid #e7edf7",
     flexShrink: 0,
     flexWrap: "nowrap",
+    position: "relative",
+    zIndex: 8,
+    overflow: "visible",
   },
   tableTitleRow: {
     display: "inline-flex",
@@ -2118,16 +2098,11 @@ const styles: Record<string, React.CSSProperties> = {
     letterSpacing: 0,
   },
   tableHeaderControls: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    gap: 8,
-    flex: "1 1 auto",
+    flex: "1 1 640px",
+    maxWidth: 690,
     minWidth: 0,
-    flexWrap: "nowrap",
-    overflowX: "auto" as const,
     paddingLeft: 12,
-    scrollbarWidth: "none",
+    overflow: "visible",
   },
   stateText: {
     padding: 24,
